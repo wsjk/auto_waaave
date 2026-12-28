@@ -14,6 +14,8 @@
 #include "ofxMidi.h"
 //#include "ofxOMXVideoGrabber.h"
 #include "ofxProcessFFT.h"
+#include "FrameProfiler.h"
+#include "MixerShader.h"
 
 class ofApp : public ofBaseApp, public ofxMidiListener {
 	
@@ -40,13 +42,14 @@ public:
 	std::vector<ofxMidiMessage> midiMessages;
 	std::size_t maxMessages = 10; //< max number of messages to keep track of
 
-	ofShader shader_mixer;
-	ofShader shaderSharpen;
+	MixerShader shader_mixer;
+	SharpenShader shaderSharpen;
+	FrameProfiler profiler;
 
 	void fbDeclareAndAllocate();
-    ofFbo framebuffer0;
-    ofFbo framebuffer1;
-    ofFbo sharpenFramebuffer;
+	void clearFrames();
+	void drawInput();
+	MixerParams mixerParams() const;
     
     void inputSetup();
     void inputUpdate();

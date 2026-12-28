@@ -182,8 +182,13 @@ bool huexz_2=FALSE;
 int framedelayoffset=0;  // this is used as an index to the circular framebuffers eeettt
 unsigned int framecount=0; // framecounter used to calc offset eeettt
 
-//this is an array of framebuffer objects
-ofFbo pastFrames[framebufferLength];
+//the delay line. it points into framePool, so that storing a frame is a pointer
+//swap and not a copy. mixFrame is the canvas for the next frame and dryFrame is
+//the last output when the delay line stores the input (wet_dry_switch 0)
+ofFbo framePool[framebufferLength+2];
+ofFbo* pastFrames[framebufferLength];
+ofFbo* mixFrame;
+ofFbo* dryFrame;
 
 
 void incIndex()  // call this every frame to calc the offset eeettt
@@ -230,7 +235,6 @@ float high_value_smoothed=0.0;
 float smoothing_rate=.8;
 
 ofFbo aspect_fix_fbo;
-ofFbo dry_framebuffer;
 
 bool videoReactiveSwitch=FALSE;
 
@@ -326,8 +330,11 @@ void ofApp::midiLatchClear(){
 //--------------------------------------------------------------
 void ofApp::update() {
     
+    profiler.mark("swap+idle");
     fft.update();
+    profiler.mark("fft");
     inputUpdate();
+    profiler.mark("camera");
     midibiz();
     p_lockUpdate();
     
@@ -337,34 +344,13 @@ void ofApp::update() {
 }
 
 //--------------------------------------------------------------
-void ofApp::draw() {
-    
-    
-    //the range changes depending on what yr using for sound input.  just usb cams have shitter ranges
-    //so 50 works
-    //float range=200;
-    
-    fftAssignValues();
-    
-    parametersAssign();
-    
-    framebuffer0.begin();
-    shader_mixer.begin();
-    
-    
-    //videoGrabber.getTextureReference().draw(0, 0, 320, 640);
+void ofApp::drawInput() {
     if(scaleswitch==0){
-        if(inputswitch==0){
-            //videoGrabber.draw(0,0,320,240);
-        }
         if(inputswitch==1){
             cam1.draw(0,0,320,240);
         }
     }
     if(scaleswitch==1){
-        if(inputswitch==0){
-            //videoGrabber.draw(0,0);
-        }
         if(inputswitch==1){
             if(hdmi_aspect_ratio_switch==0){
                 cam1.draw(0,0,640,480);
@@ -374,142 +360,115 @@ void ofApp::draw() {
             }
         }
     }
-    /*
-     //textures
-     shader_mixer.setUniformTexture("fb0", pastFrames[d_delay].getTexture(),1);
-     
-     if(wet_dry_switch==1){
-     shader_mixer.setUniformTexture("fb1", pastFrames[(abs(framedelayoffset-framebufferLength)-1)%framebufferLength].getTexture(),2);
-     }
-     if(wet_dry_switch==0){
-     shader_mixer.setUniformTexture("fb1", dry_framebuffer.getTexture(),2);
-     }
-     //continuous variables
-     shader_mixer.setUniform1f("fb0_lumakey_value",d_lumakey_value);
-     shader_mixer.setUniform1f("fb0_mix",d_mix);
-     shader_mixer.setUniform3f("fb0_hsbx",ofVec3f(d_hue,d_sat,d_bright));
-     shader_mixer.setUniform1f("temporalFilterMix",d_temporalFilterMix);
-     shader_mixer.setUniform1f("fb1_brightx",d_temporalFilterResonance );
-     shader_mixer.setUniform1f("cam1_brightx",d_cam1_x);
-     shader_mixer.setUniform1f("fb0_xdisplace",d_x);
-     shader_mixer.setUniform1f("fb0_ydisplace",d_y);
-     shader_mixer.setUniform1f("fb0_zdisplace",d_z);
-     shader_mixer.setUniform1f("fb0_rotate",d_rotate);
-     shader_mixer.setUniform3f("fb0_huex",ofVec3f(d_huex_mod,d_huex_off,d_huex_lfo));
-     
-     if(wet_dry_switch==1){
-     shader_mixer.setUniform1i("toroidSwitch",toroidSwitch);
-     shader_mixer.setUniform1i("mirrorSwitch",0);
-     }
-     
-     if(wet_dry_switch==0){
-     shader_mixer.setUniform1i("toroidSwitch",0);
-     shader_mixer.setUniform1i("mirrorSwitch",toroidSwitch);
-     }
-     
-     
-     shader_mixer.setUniform1i("brightInvert",brightInvert);
-     shader_mixer.setUniform1i("hueInvert",hueInvert);
-     shader_mixer.setUniform1i("saturationInvert",saturationInvert);
-     
-     shader_mixer.setUniform1i("horizontalMirror",horizontalMirror);
-     shader_mixer.setUniform1i("verticalMirror",verticalMirror);
-     
-     
-     shader_mixer.setUniform1i("lumakeyInvertSwitch",lumakeyInvertSwitch);
-     */
-    //send the textures
-    shader_mixer.setUniformTexture("fb", pastFrames[d_delay].getTexture(),1);
-    if(wet_dry_switch==1){
-        shader_mixer.setUniformTexture("temporalFilter", pastFrames[(abs(framedelayoffset-framebufferLength)-1)%framebufferLength].getTexture(),2);
-    }
-    if(wet_dry_switch==0){
-        shader_mixer.setUniformTexture("temporalFilter", dry_framebuffer.getTexture(),2);
-    }
-    //send the continuous variables
-    shader_mixer.setUniform1f("lumakey",d_lumakey_value);
-    shader_mixer.setUniform1f("fbMix",d_mix);
-    shader_mixer.setUniform1f("fbHue",d_hue);
-    shader_mixer.setUniform1f("fbSaturation",d_sat);
-    shader_mixer.setUniform1f("fbBright",d_bright);
-    shader_mixer.setUniform1f("temporalFilterMix",d_temporalFilterMix);
-    shader_mixer.setUniform1f("temporalFilterResonance",d_temporalFilterResonance );
-    shader_mixer.setUniform1f("fbXDisplace",d_x);
-    shader_mixer.setUniform1f("fbYDisplace",d_y);
-    shader_mixer.setUniform1f("fbZDisplace",d_z);
-    shader_mixer.setUniform1f("fbRotate",d_rotate);
-    shader_mixer.setUniform3f("fb_huex",ofVec3f(d_huex_mod,d_huex_off,d_huex_lfo));
-    shader_mixer.setUniform1f("fbHuexMod",d_huex_mod);
-    shader_mixer.setUniform1f("fbHuexOff",d_huex_off);
-    shader_mixer.setUniform1f("fbHuexLfo",d_huex_lfo);
+}
+
+//--------------------------------------------------------------
+MixerParams ofApp::mixerParams() const {
+    MixerParams p;
+    p.lumakey=d_lumakey_value;
+    p.mix=d_mix;
+    p.hue=d_hue;
+    p.sat=d_sat;
+    p.bright=d_bright;
+    p.temporalMix=d_temporalFilterMix;
+    p.temporalResonance=d_temporalFilterResonance;
+    p.x=d_x;
+    p.y=d_y;
+    p.z=d_z;
+    p.rotate=d_rotate;
+    p.huexMod=d_huex_mod;
+    p.huexOff=d_huex_off;
+    p.huexLfo=d_huex_lfo;
     
-    //send the switches
-    shader_mixer.setUniform1i("toroidSwitch",toroidSwitch);
-    shader_mixer.setUniform1i("mirrorSwitch",mirrorSwitch);
-    shader_mixer.setUniform1i("brightInvert",brightInvert);
-    shader_mixer.setUniform1i("hueInvert",hueInvert);
-    shader_mixer.setUniform1i("saturationInvert",saturationInvert);
-    shader_mixer.setUniform1i("horizontalMirror",horizontalMirror);
-    shader_mixer.setUniform1i("verticalMirror",verticalMirror);
-    shader_mixer.setUniform1i("lumakeyInvertSwitch",lumakeyInvertSwitch);
+    //the videoreactive controls
+    p.vLumakey=vLumakeyValue*c_lumakey_value;
+    p.vMix=vMix*c_mix;
+    p.vHue=2.0f*vHue*c_hue;
+    p.vSat=2.0f*vSaturation*c_sat;
+    p.vBright=2.0f*vBright*c_bright;
+    p.vTemporalMix=vTemporalFilterMix*c_temporalFilterMix;
+    p.vTemporalResonance=vTemporalFilterResonance;
+    p.vX=.01*vX;
+    p.vY=.01*vY;
+    p.vZ=vZ*c_z;
+    p.vRotate=vRotate*c_rotate;
+    p.vHuexMod=1.0f-vHuexMod;
+    p.vHuexOff=vHuexOff*c_huex_off;
+    p.vHuexLfo=vHuexLfo*c_huex_lfo;
     
-    //send the videoreactive controls
-    shader_mixer.setUniform1f("vLumakey",vLumakeyValue*c_lumakey_value);
-    shader_mixer.setUniform1f("vMix",vMix*c_mix);
-    shader_mixer.setUniform1f("vHue",2.0f*vHue*c_hue);
-    shader_mixer.setUniform1f("vSat",2.0f*vSaturation*c_sat);
-    shader_mixer.setUniform1f("vBright",2.0f*vBright*c_bright);
-    shader_mixer.setUniform1f("vtemporalFilterMix",vTemporalFilterMix*c_temporalFilterMix);
-    shader_mixer.setUniform1f("vFb1X",vTemporalFilterResonance);
-    shader_mixer.setUniform1f("vX",.01*vX);
-    shader_mixer.setUniform1f("vY",.01*vY);
-    shader_mixer.setUniform1f("vZ",vZ*c_z);
-    shader_mixer.setUniform1f("vRotate",vRotate*c_rotate);
-    shader_mixer.setUniform1f("vHuexMod",1.0f-vHuexMod);
-    shader_mixer.setUniform1f("vHuexOff",vHuexOff*c_huex_off);
-    shader_mixer.setUniform1f("vHuexLfo",vHuexLfo*c_huex_lfo);
-    shader_mixer.end();
-    framebuffer0.end();
+    //the switches
+    p.toroid=toroidSwitch;
+    p.mirrorWrap=mirrorSwitch;
+    p.horizontalMirror=horizontalMirror;
+    p.verticalMirror=verticalMirror;
+    p.brightInvert=brightInvert;
+    p.saturationInvert=saturationInvert;
+    p.hueInvert=hueInvert;
+    p.lumakeyInvert=lumakeyInvertSwitch;
+    return p;
+}
+
+//--------------------------------------------------------------
+void ofApp::draw() {
+    //every pass is a full screen of pixels, and memory bandwidth is what the pi
+    //runs out of first. so: draw each frame straight into the place it will be
+    //stored instead of copying it there, and skip passes that change nothing.
+    
+    fftAssignValues();
+    
+    parametersAssign();
+    
+    //frames are written at falling indexes, so the frame before this one is at +1.
+    //d_delay counts from writeSlot, and 0 means the previous frame
+    const int writeSlot=abs(framebufferLength-framedelayoffset)-1;
+    ofFbo* feedback=pastFrames[(d_delay+1)%framebufferLength];
+    ofFbo* previous=wet_dry_switch==1 ? pastFrames[(writeSlot+1)%framebufferLength] : dryFrame;
+    
+    //everything here is opaque and covers its whole target. no blending, and
+    //clearing first tells the gpu not to load the old contents back in
+    ofDisableAlphaBlending();
+    
+    mixFrame->begin();
+    ofClear(0,0,0,255);
+    const ofShader& mixer=shader_mixer.begin(mixerParams(),feedback->getTexture(),previous->getTexture());
+    drawInput();
+    mixer.end();
+    mixFrame->end();
+    profiler.mark("mix");
+    
+    //feedback mode stores the output in the delay line, feedforward mode
+    //stores the input there and only keeps the last output
+    ofFbo*& output=wet_dry_switch==1 ? pastFrames[writeSlot] : dryFrame;
     
     /**sharpening mode**/
-    sharpenFramebuffer.begin();
-    shaderSharpen.begin();
-    framebuffer0.draw(0,0);
-    shaderSharpen.setUniform1f("sharpenAmount",d_sharpenAmount);
-    shaderSharpen.setUniform1f("vSharpenAmount",vSharpenAmount*c_sharpenAmount);
-    shaderSharpen.end();
-    sharpenFramebuffer.end();
+    const float vSharpen=vSharpenAmount*c_sharpenAmount;
+    if(SharpenShader::isNeeded(d_sharpenAmount,vSharpen)){
+        output->begin();
+        ofClear(0,0,0,255);
+        const ofShader& sharpen=shaderSharpen.begin(d_sharpenAmount,vSharpen);
+        mixFrame->draw(0,0);
+        sharpen.end();
+        output->end();
+    }
+    else{
+        //the replaced frame becomes the next one's canvas. the mixer may have
+        //just read it (longest delay), so it can not be drawn into directly
+        std::swap(mixFrame,output);
+    }
+    profiler.mark("sharpen");
     
-    //framebuffer0.draw(0,0,ofGetWidth(),ofGetHeight());
-    sharpenFramebuffer.draw(0,0,ofGetWidth(),ofGetHeight());
+    output->draw(0,0,ofGetWidth(),ofGetHeight());
+    profiler.mark("output");
     
-    pastFrames[abs(framebufferLength-framedelayoffset)-1].begin(); //eeettt
     if(wet_dry_switch==0){
-        if(inputswitch==0){
-            //videoGrabber.draw(0,0,framebuffer0.getWidth(),framebuffer0.getHeight());
-        }
-        if(inputswitch==1){
-            if(hdmi_aspect_ratio_switch==0){
-                cam1.draw(0,0,640,480);
-            }
-            if(hdmi_aspect_ratio_switch==1){
-                aspect_fix_fbo.draw(0,0,640,480);
-            }
-        }
-        
-        dry_framebuffer.begin();
-        //framebuffer0.draw(0,0);
-        sharpenFramebuffer.draw(0,0);
-        dry_framebuffer.end();
-        
-    }//endifwetdry0
+        pastFrames[writeSlot]->begin();
+        ofClear(0,0,0,255);
+        drawInput();
+        pastFrames[writeSlot]->end();
+        profiler.mark("store input");
+    }
+    ofEnableAlphaBlending();
     
-    if(wet_dry_switch==1){
-        //framebuffer0.draw(0,0);
-        sharpenFramebuffer.draw(0,0);
-    }//endifwetdry1
-    
-    pastFrames[abs(framebufferLength-framedelayoffset)-1].end(); //eeettt
     incIndex();
     
     //p_lock biz
@@ -540,9 +499,9 @@ void ofApp::draw() {
     //i use this block of code to print out like useful information for debugging various things and/or just to keep the
     //framerate displayed to make sure i'm not losing any frames while testing out new features.  uncomment the ofDrawBitmap etc etc
     //to print the stuff out on screen
-    ofSetColor(255);
-    string msg="fps="+ofToString(ofGetFrameRate(),2)+" clear switch"+ofToString(clear_switch,5);//+" z="+ofToString(az,5);
+    //string msg="fps="+ofToString(ofGetFrameRate(),2)+" clear switch"+ofToString(clear_switch,5);//+" z="+ofToString(az,5);
     //ofDrawBitmapString(msg,10,10);
+    profiler.endFrame();
 }
 
 //--------------------------------------------------------------
@@ -733,31 +692,29 @@ void ofApp::midiSetup(){
 }
 //-------------------------------------------------------------
 void ofApp::fbDeclareAndAllocate(){
-    framebuffer0.allocate(width,height);
-    framebuffer0.begin();
-    ofClear(0,0,0,255);
-    framebuffer0.end();
-    
     aspect_fix_fbo.allocate(width,height);
     aspect_fix_fbo.begin();
     ofClear(0,0,0,255);
     aspect_fix_fbo.end();
     
-    dry_framebuffer.allocate(width,height);
-    dry_framebuffer.begin();
-    ofClear(0,0,0,255);
-    dry_framebuffer.end();
-    
-    sharpenFramebuffer.allocate(width,height);
-    sharpenFramebuffer.begin();
-    ofClear(0,0,0,255);
-    sharpenFramebuffer.end();
-    
-    for(int i=0;i<framebufferLength;i++){
-        pastFrames[i].allocate(width, height);
-        pastFrames[i].begin();
+    for(auto& frame : framePool){
+        frame.allocate(width,height);
+        frame.begin();
         ofClear(0,0,0,255);
-        pastFrames[i].end();
+        frame.end();
+    }
+    for(int i=0;i<framebufferLength;i++){
+        pastFrames[i]=&framePool[i];
+    }
+    mixFrame=&framePool[framebufferLength];
+    dryFrame=&framePool[framebufferLength+1];
+}
+//-------------------------------------------------------------
+void ofApp::clearFrames(){
+    for(ofFbo* frame : pastFrames){
+        frame->begin();
+        ofClear(0,0,0,255);
+        frame->end();
     }
 }
 //-------------------------------------------------------------
@@ -846,15 +803,7 @@ void ofApp::keyPressed(int key) {
     
     if (key == '1') {
         //clear the framebuffer if thats whats up
-        framebuffer0.begin();
-        ofClear(0, 0, 0, 255);
-        framebuffer0.end();
-        for(int i=0;i<framebufferLength;i++){
-            pastFrames[i].begin();
-            ofClear(0,0,0,255);
-            pastFrames[i].end();
-            
-        }//endifor
+        clearFrames();
     }
     
     if(key=='2'){brightInvert=!brightInvert;}
@@ -901,15 +850,7 @@ void ofApp::keyPressed(int key) {
         x_skew=0;
         y_skew=0;
         
-        framebuffer0.begin();
-        ofClear(0, 0, 0, 255);
-        framebuffer0.end();
-        
-        for(int i=0;i<framebufferLength;i++){
-            pastFrames[i].begin();
-            ofClear(0,0,0,255);
-            pastFrames[i].end();
-        }//endifor
+        clearFrames();
     }
 }
 //------------------------------------------------------------------
@@ -2545,14 +2486,7 @@ void ofApp::midibiz(){
                         if(clear_switch==0){
                             clear_switch=1;
                             //clear the framebuffer if thats whats up
-                            framebuffer0.begin();
-                            ofClear(0, 0, 0, 255);
-                            framebuffer0.end();
-                            for(int i=0;i<framebufferLength;i++){
-                                pastFrames[i].begin();
-                                ofClear(0,0,0,255);
-                                pastFrames[i].end();
-                            }
+                            clearFrames();
                         }
                     }
                 }
