@@ -1,7 +1,6 @@
 // Runs ofApp (whichever one it was compiled with) through scripted sessions.
 //   harness DATA_DIR dump SCENARIO OUT SHIFT   write every output frame as RGB
-//   harness DATA_DIR bench                     time draw() on the real GPU
-//   harness DATA_DIR stats                     passes and pixels per frame
+//   harness DATA_DIR bench SCENARIO            time draw() and count its passes
 //   harness list
 //
 // SHIFT delays knob, key and audio input by that many frames. The legacy
@@ -193,7 +192,7 @@ int main(int argc, char** argv) {
         return 0;
     }
 
-    // bench/stats: app state is global, so one process runs one scenario.
+    // bench: app state is global, so one process runs one scenario.
     Script s;
     all.at(argv[3])(s);
     ofApp app;

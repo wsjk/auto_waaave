@@ -18,6 +18,25 @@ The original drew each frame with the previous frame's knob and audio values.
 The current code uses the current ones, so the script reaches it one frame later
 (`SHIFT=1`) to make the two line up.
 
+## Does it compile for the Pi? (laptop, Docker)
+
+    docker build -t aw-arm tests/arm
+    docker run --rm -v "$PWD/AUTO_WAAAVE_4_5:/app:ro" aw-arm
+
+Compiles the app with GCC 6.3 for ARM against openFrameworks 0.10.1, the
+versions the committed Pi binary was built with or closest to. It does not link:
+the binary itself is still built on the Pi, with `make` as before.
+
+## How heavy are the shaders? (laptop, Docker)
+
+    docker build -t aw-vc4 tests/vc4       # slow the first time, builds Mesa
+    tests/run.sh test default              # extracts the original for comparison
+    docker run --rm -v "$PWD:/repo:ro" aw-vc4
+
+Prints instructions per pixel for the Pi 3's GPU, one number per shader the app
+compiles. The Pi may use Broadcom's compiler instead of Mesa's, and memory
+traffic is not counted, so compare numbers with each other, not with a clock.
+
 ## Did it get faster? (Raspberry Pi 3B only)
 
     tests/run.sh bench
