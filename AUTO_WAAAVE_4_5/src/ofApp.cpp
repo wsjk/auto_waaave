@@ -1359,11 +1359,7 @@ void ofApp::midibiz(){
                         midC1=midC2=midC3=midC4=midC5=midC6=midC7=midC8=midC9=midC10=midC11=midC12=midC13=midC14=midC15=midC16=0.0f;
                         highC1=highC2=highC3=highC4=highC5=highC6=highC7=highC8=highC9=highC10=highC11=highC12=highC13=highC14=highC15=highC16=0.0f;
                         for(int i=0;i<p_lock_number;i++){
-<<<<<<< HEAD
-                            p_lock_hold[i]=0;
                             randomActiveFloat[i]=0;
-=======
->>>>>>> perf-passes
                             midiActiveFloat[i]=0;
                             vmidiActiveFloat[i]=0;
                             midiLowActiveFloat[i]=0;
