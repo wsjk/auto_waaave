@@ -11,6 +11,7 @@
 #include "ofApp.h"
 
 #include "iostream"
+#include "Randomizer.h"
 
 #define MIDI_MAGIC 63.50f
 
@@ -76,7 +77,18 @@ int height=480;
 
 //dummy variables for midi to audio attenuatiors
 //0 is direct midi, 1 is low_x, 2 is mid_x, 3 is high_x
+//4 is how random each parameter is, 5 is the randomizer settings
 int audioReactiveControlSwitch=0;
+
+//which of the low, mid and high buttons are lit (1, 2, 4) and the last one pressed
+int bandButtons=0;
+int lastBand=0;
+
+Randomizer randomizer;
+bool randomActiveFloat[17];
+bool randomSettingActive[3];
+//what the picture uses: p_lock_smoothed plus the randomizer
+float knobOutput[17];
 
 float lowC1=0.0;
 float lowC2=0.0;
@@ -576,65 +588,65 @@ void ofApp::parametersAssign(){
     }
     
     d_delay=(abs(framedelayoffset-framebufferLength-fb0_delayamount-
-                 int((p_lock_smoothed[15]+lowC16*low_value_smoothed+midC16*mid_value_smoothed+highC16*high_value_smoothed)*(framebufferLength-1.0))
+                 int((knobOutput[15]+lowC16*low_value_smoothed+midC16*mid_value_smoothed+highC16*high_value_smoothed)*(framebufferLength-1.0))
                  )-1)%framebufferLength;
-    d_lumakey_value=kk+c_lumakey_value*p_lock_smoothed[0]+4.0f*(
+    d_lumakey_value=kk+c_lumakey_value*knobOutput[0]+4.0f*(
                                                                 lowC1*low_value_smoothed+
                                                                 midC1*mid_value_smoothed+
                                                                 highC1*high_value_smoothed);
-    d_mix=jm+c_mix*p_lock_smoothed[1]+4.0f*(
+    d_mix=jm+c_mix*knobOutput[1]+4.0f*(
                                             lowC2*low_value_smoothed+
                                             midC2*mid_value_smoothed+
                                             highC2*high_value_smoothed);
-    d_hue=fv*(1.0f+c_hue*p_lock_smoothed[2])+4.0f*(
+    d_hue=fv*(1.0f+c_hue*knobOutput[2])+4.0f*(
                                                    lowC3*low_value_smoothed+
                                                    midC3*mid_value_smoothed+
                                                    highC3*high_value_smoothed);
-    d_sat=gb*(1.0f+c_sat*p_lock_smoothed[3])+4.0f*(
+    d_sat=gb*(1.0f+c_sat*knobOutput[3])+4.0f*(
                                                    lowC4*low_value_smoothed+
                                                    midC4*mid_value_smoothed+
                                                    highC4*high_value_smoothed);
-    d_bright=hn*(1.0f+c_bright*p_lock_smoothed[4])+4.0f*(
+    d_bright=hn*(1.0f+c_bright*knobOutput[4])+4.0f*(
                                                          lowC5*low_value_smoothed+
                                                          midC5*mid_value_smoothed+
                                                          highC5*high_value_smoothed);
-    d_temporalFilterMix=op+c_temporalFilterMix*p_lock_smoothed[5]+4.0f*(
+    d_temporalFilterMix=op+c_temporalFilterMix*knobOutput[5]+4.0f*(
                                                                         lowC6*low_value_smoothed+
                                                                         midC6*mid_value_smoothed+
                                                                         highC6*high_value_smoothed);
-    d_temporalFilterResonance=fb1_brightx+p_lock_smoothed[6]+4.0*(
+    d_temporalFilterResonance=fb1_brightx+knobOutput[6]+4.0*(
                                                                   lowC7*low_value_smoothed+
                                                                   midC7*mid_value_smoothed+
                                                                   highC7*high_value_smoothed);
-    d_sharpenAmount=ll+c_sharpenAmount*p_lock_smoothed[7]+8.0f*(
+    d_sharpenAmount=ll+c_sharpenAmount*knobOutput[7]+8.0f*(
                                                                 lowC8*low_value_smoothed+
                                                                 midC8*mid_value_smoothed+
                                                                 highC8*high_value_smoothed);
-    d_x=sx+c_x*p_lock_smoothed[8]+4.0f*(
+    d_x=sx+c_x*knobOutput[8]+4.0f*(
                                         c_x*(lowC9*low_value_smoothed+
                                              midC9*low_value_smoothed+
                                              highC9*high_value_smoothed));
-    d_y=dc+c_y*p_lock_smoothed[9]+4.0f*(
+    d_y=dc+c_y*knobOutput[9]+4.0f*(
                                         c_y*(lowC10*low_value_smoothed+
                                              midC10*mid_value_smoothed+
                                              highC10*high_value_smoothed));
-    d_z=az*(1.0f+c_z*p_lock_smoothed[10])+4.0f*(
+    d_z=az*(1.0f+c_z*knobOutput[10])+4.0f*(
                                                 c_z*(lowC11*low_value_smoothed+
                                                      midC11*mid_value_smoothed+
                                                      highC11*high_value_smoothed));
-    d_rotate=qw+c_rotate*p_lock_smoothed[11]+4.0*(
+    d_rotate=qw+c_rotate*knobOutput[11]+4.0*(
                                                   c_rotate*(lowC12*low_value_smoothed+
                                                             midC12*mid_value_smoothed+
                                                             highC12*high_value_smoothed));
-    d_huex_mod=er*(1.0f-p_lock_smoothed[12])+4.0f*(
+    d_huex_mod=er*(1.0f-knobOutput[12])+4.0f*(
                                                    lowC13*low_value_smoothed+
                                                    midC13*mid_value_smoothed+
                                                    highC13*high_value_smoothed);
-    d_huex_off=ty+c_huex_off*p_lock_smoothed[13]+4.0f*(
+    d_huex_off=ty+c_huex_off*knobOutput[13]+4.0f*(
                                                        c_huex_off*(lowC14*low_value_smoothed+
                                                                    midC14*mid_value_smoothed+
                                                                    highC14*high_value_smoothed));
-    d_huex_lfo=ui+c_huex_lfo*p_lock_smoothed[14]+4.0f*(
+    d_huex_lfo=ui+c_huex_lfo*knobOutput[14]+4.0f*(
                                                        c_huex_lfo*(lowC15*low_value_smoothed+
                                                                    midC15*mid_value_smoothed+
                                                                    highC15*high_value_smoothed));
@@ -708,6 +720,26 @@ bool knobReaches(const Knob& knob,int from,int to,float stored){
     return (before<target)!=(value<target);
 }
 //------------------------------------------------------------
+//one lit button maps that band. low+mid sets how random each parameter is, and
+//mid+high changes the randomizer settings
+void ofApp::bandButton(int band,int value){
+    const int bit=1<<(band-1);
+    if(value==127){bandButtons|=bit; lastBand=band;}
+    if(value==0){bandButtons&=~bit;}
+    
+    const int low=1,mid=2,high=4;
+    switch(bandButtons){
+        case 0: audioReactiveControlSwitch=0; break;
+        case low: audioReactiveControlSwitch=1; break;
+        case mid: audioReactiveControlSwitch=2; break;
+        case high: audioReactiveControlSwitch=3; break;
+        case low|mid: audioReactiveControlSwitch=4; break;
+        case mid|high: audioReactiveControlSwitch=5; break;
+        //no meaning yet, so the last button wins
+        default: audioReactiveControlSwitch=lastBand;
+    }
+}
+//------------------------------------------------------------
 void ofApp::knobMoved(int i,int position){
     const Knob& knob=knobs[i];
     const float value=knobValue(knob,position);
@@ -725,6 +757,18 @@ void ofApp::knobMoved(int i,int position){
         if(audioReactiveControlSwitch==band+1){follow(bandActive[band][i],*knob.audio[band]);}
         else{bandActive[band][i]=0;}
     }
+    if(audioReactiveControlSwitch==4){follow(randomActiveFloat[i],randomizer.amount[i]);}
+    else{randomActiveFloat[i]=0;}
+    
+    //the first three knobs are the settings
+    if(i<3){
+        float* setting[3]={&randomizer.steps,&randomizer.glide,&randomizer.pattern};
+        const Knob plain={knob.control,false,nullptr,{},1};
+        bool& active=randomSettingActive[i];
+        active=audioReactiveControlSwitch==5 && (active || knobReaches(plain,from,position,*setting[i]));
+        if(active){*setting[i]=knobValue(plain,position);}
+    }
+    
     if(audioReactiveControlSwitch!=0){
         midiActiveFloat[i]=0;
         vmidiActiveFloat[i]=0;
@@ -763,6 +807,10 @@ void ofApp::p_lockUpdate(){
         p_lock_smoothed[i]=target*(1.0f-p_lock_smooth)+p_lock_smoothed[i]*p_lock_smooth;
         //land exactly, so that a control at 0 is really off
         if(abs(p_lock_smoothed[i]-target)<.001){p_lock_smoothed[i]=target;}
+    }
+    randomizer.advance();
+    for(int i=0;i<knobCount;i++){
+        knobOutput[i]=randomizer.apply(i,p_lock_smoothed[i],knobValue(knobs[i],0),knobValue(knobs[i],127));
     }
 }
 //-------------------------------------------------------------
@@ -1018,30 +1066,9 @@ void ofApp::midibiz(){
                     }
                 }
                 //audioreactive
-                if(message.control==43){
-                    if(message.value==127){
-                        audioReactiveControlSwitch=1;
-                    }
-                    if(message.value==0){
-                        audioReactiveControlSwitch=0;
-                    }
-                }
-                if(message.control==44){
-                    if(message.value==127){
-                        audioReactiveControlSwitch=2;
-                    }
-                    if(message.value==0){
-                        audioReactiveControlSwitch=0;
-                    }
-                }
-                if(message.control==42){
-                    if(message.value==127){
-                        audioReactiveControlSwitch=3;
-                    }
-                    if(message.value==0){
-                        audioReactiveControlSwitch=0;
-                    }
-                }
+                if(message.control==43){bandButton(1,message.value);}
+                if(message.control==44){bandButton(2,message.value);}
+                if(message.control==42){bandButton(3,message.value);}
                 if(message.control==55){
                     if(message.value==127){
                         p_lock_switch=1;
@@ -1316,6 +1343,8 @@ void ofApp::midibiz(){
                 }
                 if(message.control==59){
                     if(message.value==127){
+                        randomizer.reset();
+                        randomSettingActive[0]=randomSettingActive[1]=randomSettingActive[2]=0;
                         vLumakeyValue=0.0;
                         vMix=0.0;
                         vHue=0.0;
@@ -1336,6 +1365,7 @@ void ofApp::midibiz(){
                         highC1=highC2=highC3=highC4=highC5=highC6=highC7=highC8=highC9=highC10=highC11=highC12=highC13=highC14=highC15=highC16=0.0f;
                         for(int i=0;i<p_lock_number;i++){
                             p_lock_hold[i]=0;
+                            randomActiveFloat[i]=0;
                             midiActiveFloat[i]=0;
                             vmidiActiveFloat[i]=0;
                             midiLowActiveFloat[i]=0;
