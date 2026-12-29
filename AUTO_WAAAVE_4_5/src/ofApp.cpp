@@ -86,7 +86,7 @@ int lastBand=0;
 
 Randomizer randomizer;
 bool randomActiveFloat[17];
-bool randomSettingActive[3];
+bool randomSettingActive[17];
 //what the picture uses: p_lock_smoothed plus the randomizer
 float knobOutput[17];
 
@@ -760,13 +760,13 @@ void ofApp::knobMoved(int i,int position){
     if(audioReactiveControlSwitch==4){follow(randomActiveFloat[i],randomizer.amount[i]);}
     else{randomActiveFloat[i]=0;}
     
-    //the first three knobs are the settings
-    if(i<3){
-        float* setting[3]={&randomizer.steps,&randomizer.glide,&randomizer.pattern};
+    //the luma key, mix and sharpen knobs are the settings
+    float* setting=i==0 ? &randomizer.steps : i==1 ? &randomizer.glide : i==7 ? &randomizer.pattern : nullptr;
+    if(setting){
         const Knob plain={knob.control,false,nullptr,{},1};
         bool& active=randomSettingActive[i];
-        active=audioReactiveControlSwitch==5 && (active || knobReaches(plain,from,position,*setting[i]));
-        if(active){*setting[i]=knobValue(plain,position);}
+        active=audioReactiveControlSwitch==5 && (active || knobReaches(plain,from,position,*setting));
+        if(active){*setting=knobValue(plain,position);}
     }
     
     if(audioReactiveControlSwitch!=0){
@@ -1339,7 +1339,7 @@ void ofApp::midibiz(){
                 if(message.control==59){
                     if(message.value==127){
                         randomizer.reset();
-                        randomSettingActive[0]=randomSettingActive[1]=randomSettingActive[2]=0;
+                        for(bool& active:randomSettingActive){active=0;}
                         vLumakeyValue=0.0;
                         vMix=0.0;
                         vHue=0.0;

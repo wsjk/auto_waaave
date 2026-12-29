@@ -11,7 +11,7 @@ public:
     static const int loopLength = 240;      // frames, 8 seconds
 
     float amount[16];                       // how far each knob strays. the sign does not matter
-    float steps, glide, pattern;            // settings, all 0 to 1 like a knob
+    float steps, glide, pattern;            // settings, all 0 to 1 like a knob. pattern 0 is off
 
     Randomizer() { reset(); }
 
@@ -19,7 +19,7 @@ public:
         std::fill(amount, amount + 16, 0.0f);
         steps = .5f;                        // 16 steps
         glide = 0;
-        pattern = 0;
+        pattern = 1 / 127.0f;               // on, so that setting an amount is enough
     }
 
     // Once per frame.
@@ -30,7 +30,7 @@ public:
     // The value to use for a knob that is at value and can reach low to high.
     float apply(int knob, float value, float low, float high) const {
         const float reach = amount[knob] < 0 ? -amount[knob] : amount[knob];
-        if (reach == 0) return value;
+        if (reach == 0 || pattern == 0) return value;
         const int count = stepCount();
         const float position = float(frame * count) / loopLength;
         const int step = int(position);

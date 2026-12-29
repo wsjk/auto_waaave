@@ -314,7 +314,7 @@ extern int audioReactiveControlSwitch;
 static int testRandomizer(ofApp& app) {
     enum { LOW = 43, MID = 44, HIGH = 42, RESET = 59, LOOP = Randomizer::loopLength,
            ROTATE = 11, CC_ROTATE = 123, X = 8, CC_X = 120, DELAY = 15, CC_DELAY = 127,
-           CC_STEPS = 16, CC_GLIDE = 17, CC_PATTERN = 18 };
+           CC_STEPS = 16, CC_GLIDE = 17, CC_HUE = 18, CC_PATTERN = 23 };
     int failures = 0;
     auto check = [&](bool ok, const char* what) { printf("%s random: %s\n", ok ? "ok  " : "FAIL", what); failures += !ok; };
     auto next = [&] { mock::frame++; app.update(); app.draw(); };
@@ -351,11 +351,15 @@ static int testRandomizer(ofApp& app) {
     sweep(CC_STEPS, 127, 0);
     check(changes(loop(ROTATE)) == 4, "down to 4");
     const vector<float> original = loop(ROTATE);
-    sweep(CC_PATTERN, 0, 5);
+    auto sorted = [](vector<float> v) { sort(v.begin(), v.end()); return v; };
+    sweep(CC_HUE, 0, 127);
+    check(sorted(loop(ROTATE)) == sorted(original), "the hue knob is not a setting");
+    sweep(CC_PATTERN, 1, 5);
     const vector<float> other = loop(ROTATE);
     sweep(CC_PATTERN, 5, 0);
-    check(other != original && low(other) != low(original), "third knob picks another pattern");
-    auto sorted = [](vector<float> v) { sort(v.begin(), v.end()); return v; };
+    check(changes(loop(ROTATE)) == 0 && knobOutput[ROTATE] == p_lock_smoothed[ROTATE], "all the way left is off");
+    sweep(CC_PATTERN, 0, 1);
+    check(other != original && low(other) != low(original), "sharpen knob picks another pattern");
     check(sorted(loop(ROTATE)) == sorted(original), "and can go back to the first");
     sweep(CC_GLIDE, 0, 127);
     const vector<float> glide = loop(ROTATE);
