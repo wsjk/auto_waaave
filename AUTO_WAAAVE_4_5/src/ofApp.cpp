@@ -492,10 +492,9 @@ void ofApp::draw() {
     incIndex();
     
     //p_lock biz
-    if(p_lock_switch==1){
-        p_lock_increment++;
-        p_lock_increment=p_lock_increment%p_lock_size;
-    }
+    //the loop always plays. p_lock_switch only decides if knobs are recorded into it
+    p_lock_increment++;
+    p_lock_increment=p_lock_increment%p_lock_size;
     
     //ofDrawBitmapString("fps =" + ofToString(ofGetFrameRate())+"fft low =" + ofToString(fftLow)+"fft low_smoothed =" + ofToString(low_value_smoothed)+"fft mid =" + ofToString(fftLow)+"fft mid_smoothed =" + ofToString(mid_value_smoothed), 10, ofGetHeight() - 5 );
     /*ofDrawBitmapString("fft high =" + ofToString(fftHigh,2)+
@@ -777,11 +776,16 @@ void ofApp::knobMoved(int i,int position){
     if(p_lock_0_switch==1){
         vmidiActiveFloat[i]=0;
         follow(midiActiveFloat[i],p_lock[i][p_lock_increment]);
-        if(midiActiveFloat[i]){
+        if(midiActiveFloat[i] && p_lock_switch==1){
             //a knob only sends midi while it moves, so the motion recording needs
             //the hold to tell a pause from letting go
             p_lock_held[i]=value;
             p_lock_hold[i]=p_lock_hold_length;
+        }
+        if(midiActiveFloat[i] && p_lock_switch==0){
+            //not recording, so the knob replaces whatever motion it had
+            p_lock_hold[i]=0;
+            for(int j=0;j<p_lock_size;j++){p_lock[i][j]=value;}
         }
     }
     if(videoReactiveSwitch==1 && knob.video){
