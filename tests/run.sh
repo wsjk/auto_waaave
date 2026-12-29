@@ -20,6 +20,10 @@ else
     GL=""; LIBS="-lGLESv2 -lEGL"
 fi
 
+if git -C "$ROOT" grep -nIE '^(<<<<<<<|>>>>>>>)( |$)'; then
+    echo "leftover merge conflict markers in the files above" >&2; exit 1
+fi
+
 mkdir -p "$OUT/legacy/src" "$OUT/legacy/data/shadersES2"
 for f in src/ofApp.cpp src/ofApp.h; do
     git -C "$ROOT" show "$LEGACY_REF:AUTO_WAAAVE_4_5/$f" > "$OUT/legacy/$f"
