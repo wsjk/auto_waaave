@@ -182,8 +182,13 @@ bool huexz_2=FALSE;
 int framedelayoffset=0;  // this is used as an index to the circular framebuffers eeettt
 unsigned int framecount=0; // framecounter used to calc offset eeettt
 
-//this is an array of framebuffer objects
-ofFbo pastFrames[framebufferLength];
+//the delay line. it points into framePool, so that storing a frame is a pointer
+//swap and not a copy. mixFrame is the canvas for the next frame and dryFrame is
+//the last output when the delay line stores the input (wet_dry_switch 0)
+ofFbo framePool[framebufferLength+2];
+ofFbo* pastFrames[framebufferLength];
+ofFbo* mixFrame;
+ofFbo* dryFrame;
 
 
 void incIndex()  // call this every frame to calc the offset eeettt
@@ -194,7 +199,8 @@ void incIndex()  // call this every frame to calc the offset eeettt
 
 //p_lock biz
 //maximum total size of the plock array
-const int p_lock_size=240;
+//the longest recording, in frames. 900 is 30 seconds
+const int p_lock_size=900;
 
 bool p_lock_switch=0;
 
@@ -211,7 +217,8 @@ float p_lock[p_lock_number][p_lock_size];
 
 //smoothing parameters(i think for all of these we can array both the arrays and the floats
 //for now let us just try 1 smoothing parameter for everything.
-float p_lock_smooth=.5;
+//the part of the old value that stays each frame. higher is smoother but slower
+float p_lock_smooth=.25;
 
 //and then lets try an array of floats for storing the smoothed values
 float p_lock_smoothed[p_lock_number];
@@ -222,6 +229,9 @@ bool p_lock_0_switch=1;
 //global counter for all the locks
 int p_lock_increment=0;
 
+//how many frames play before the loop starts over
+int p_lock_length=p_lock_size;
+
 float my_normalize=0;
 
 float low_value_smoothed=0.0;
@@ -230,7 +240,6 @@ float high_value_smoothed=0.0;
 float smoothing_rate=.8;
 
 ofFbo aspect_fix_fbo;
-ofFbo dry_framebuffer;
 
 bool videoReactiveSwitch=FALSE;
 
@@ -326,8 +335,11 @@ void ofApp::midiLatchClear(){
 //--------------------------------------------------------------
 void ofApp::update() {
     
+    profiler.mark("swap+idle");
     fft.update();
+    profiler.mark("fft");
     inputUpdate();
+    profiler.mark("camera");
     midibiz();
     p_lockUpdate();
     
@@ -337,34 +349,13 @@ void ofApp::update() {
 }
 
 //--------------------------------------------------------------
-void ofApp::draw() {
-    
-    
-    //the range changes depending on what yr using for sound input.  just usb cams have shitter ranges
-    //so 50 works
-    //float range=200;
-    
-    fftAssignValues();
-    
-    parametersAssign();
-    
-    framebuffer0.begin();
-    shader_mixer.begin();
-    
-    
-    //videoGrabber.getTextureReference().draw(0, 0, 320, 640);
+void ofApp::drawInput() {
     if(scaleswitch==0){
-        if(inputswitch==0){
-            //videoGrabber.draw(0,0,320,240);
-        }
         if(inputswitch==1){
             cam1.draw(0,0,320,240);
         }
     }
     if(scaleswitch==1){
-        if(inputswitch==0){
-            //videoGrabber.draw(0,0);
-        }
         if(inputswitch==1){
             if(hdmi_aspect_ratio_switch==0){
                 cam1.draw(0,0,640,480);
@@ -374,148 +365,124 @@ void ofApp::draw() {
             }
         }
     }
-    /*
-     //textures
-     shader_mixer.setUniformTexture("fb0", pastFrames[d_delay].getTexture(),1);
-     
-     if(wet_dry_switch==1){
-     shader_mixer.setUniformTexture("fb1", pastFrames[(abs(framedelayoffset-framebufferLength)-1)%framebufferLength].getTexture(),2);
-     }
-     if(wet_dry_switch==0){
-     shader_mixer.setUniformTexture("fb1", dry_framebuffer.getTexture(),2);
-     }
-     //continuous variables
-     shader_mixer.setUniform1f("fb0_lumakey_value",d_lumakey_value);
-     shader_mixer.setUniform1f("fb0_mix",d_mix);
-     shader_mixer.setUniform3f("fb0_hsbx",ofVec3f(d_hue,d_sat,d_bright));
-     shader_mixer.setUniform1f("temporalFilterMix",d_temporalFilterMix);
-     shader_mixer.setUniform1f("fb1_brightx",d_temporalFilterResonance );
-     shader_mixer.setUniform1f("cam1_brightx",d_cam1_x);
-     shader_mixer.setUniform1f("fb0_xdisplace",d_x);
-     shader_mixer.setUniform1f("fb0_ydisplace",d_y);
-     shader_mixer.setUniform1f("fb0_zdisplace",d_z);
-     shader_mixer.setUniform1f("fb0_rotate",d_rotate);
-     shader_mixer.setUniform3f("fb0_huex",ofVec3f(d_huex_mod,d_huex_off,d_huex_lfo));
-     
-     if(wet_dry_switch==1){
-     shader_mixer.setUniform1i("toroidSwitch",toroidSwitch);
-     shader_mixer.setUniform1i("mirrorSwitch",0);
-     }
-     
-     if(wet_dry_switch==0){
-     shader_mixer.setUniform1i("toroidSwitch",0);
-     shader_mixer.setUniform1i("mirrorSwitch",toroidSwitch);
-     }
-     
-     
-     shader_mixer.setUniform1i("brightInvert",brightInvert);
-     shader_mixer.setUniform1i("hueInvert",hueInvert);
-     shader_mixer.setUniform1i("saturationInvert",saturationInvert);
-     
-     shader_mixer.setUniform1i("horizontalMirror",horizontalMirror);
-     shader_mixer.setUniform1i("verticalMirror",verticalMirror);
-     
-     
-     shader_mixer.setUniform1i("lumakeyInvertSwitch",lumakeyInvertSwitch);
-     */
-    //send the textures
-    shader_mixer.setUniformTexture("fb", pastFrames[d_delay].getTexture(),1);
-    if(wet_dry_switch==1){
-        shader_mixer.setUniformTexture("temporalFilter", pastFrames[(abs(framedelayoffset-framebufferLength)-1)%framebufferLength].getTexture(),2);
-    }
-    if(wet_dry_switch==0){
-        shader_mixer.setUniformTexture("temporalFilter", dry_framebuffer.getTexture(),2);
-    }
-    //send the continuous variables
-    shader_mixer.setUniform1f("lumakey",d_lumakey_value);
-    shader_mixer.setUniform1f("fbMix",d_mix);
-    shader_mixer.setUniform1f("fbHue",d_hue);
-    shader_mixer.setUniform1f("fbSaturation",d_sat);
-    shader_mixer.setUniform1f("fbBright",d_bright);
-    shader_mixer.setUniform1f("temporalFilterMix",d_temporalFilterMix);
-    shader_mixer.setUniform1f("temporalFilterResonance",d_temporalFilterResonance );
-    shader_mixer.setUniform1f("fbXDisplace",d_x);
-    shader_mixer.setUniform1f("fbYDisplace",d_y);
-    shader_mixer.setUniform1f("fbZDisplace",d_z);
-    shader_mixer.setUniform1f("fbRotate",d_rotate);
-    shader_mixer.setUniform3f("fb_huex",ofVec3f(d_huex_mod,d_huex_off,d_huex_lfo));
-    shader_mixer.setUniform1f("fbHuexMod",d_huex_mod);
-    shader_mixer.setUniform1f("fbHuexOff",d_huex_off);
-    shader_mixer.setUniform1f("fbHuexLfo",d_huex_lfo);
+}
+
+//--------------------------------------------------------------
+MixerParams ofApp::mixerParams() const {
+    MixerParams p;
+    p.lumakey=d_lumakey_value;
+    p.mix=d_mix;
+    p.hue=d_hue;
+    p.sat=d_sat;
+    p.bright=d_bright;
+    p.temporalMix=d_temporalFilterMix;
+    p.temporalResonance=d_temporalFilterResonance;
+    p.x=d_x;
+    p.y=d_y;
+    p.z=d_z;
+    p.rotate=d_rotate;
+    p.huexMod=d_huex_mod;
+    p.huexOff=d_huex_off;
+    p.huexLfo=d_huex_lfo;
     
-    //send the switches
-    shader_mixer.setUniform1i("toroidSwitch",toroidSwitch);
-    shader_mixer.setUniform1i("mirrorSwitch",mirrorSwitch);
-    shader_mixer.setUniform1i("brightInvert",brightInvert);
-    shader_mixer.setUniform1i("hueInvert",hueInvert);
-    shader_mixer.setUniform1i("saturationInvert",saturationInvert);
-    shader_mixer.setUniform1i("horizontalMirror",horizontalMirror);
-    shader_mixer.setUniform1i("verticalMirror",verticalMirror);
-    shader_mixer.setUniform1i("lumakeyInvertSwitch",lumakeyInvertSwitch);
+    //the videoreactive controls
+    p.vLumakey=vLumakeyValue*c_lumakey_value;
+    p.vMix=vMix*c_mix;
+    p.vHue=2.0f*vHue*c_hue;
+    p.vSat=2.0f*vSaturation*c_sat;
+    p.vBright=2.0f*vBright*c_bright;
+    p.vTemporalMix=vTemporalFilterMix*c_temporalFilterMix;
+    p.vTemporalResonance=vTemporalFilterResonance;
+    p.vX=.01*vX;
+    p.vY=.01*vY;
+    p.vZ=vZ*c_z;
+    p.vRotate=vRotate*c_rotate;
+    p.vHuexMod=1.0f-vHuexMod;
+    p.vHuexOff=vHuexOff*c_huex_off;
+    p.vHuexLfo=vHuexLfo*c_huex_lfo;
     
-    //send the videoreactive controls
-    shader_mixer.setUniform1f("vLumakey",vLumakeyValue*c_lumakey_value);
-    shader_mixer.setUniform1f("vMix",vMix*c_mix);
-    shader_mixer.setUniform1f("vHue",2.0f*vHue*c_hue);
-    shader_mixer.setUniform1f("vSat",2.0f*vSaturation*c_sat);
-    shader_mixer.setUniform1f("vBright",2.0f*vBright*c_bright);
-    shader_mixer.setUniform1f("vtemporalFilterMix",vTemporalFilterMix*c_temporalFilterMix);
-    shader_mixer.setUniform1f("vFb1X",vTemporalFilterResonance);
-    shader_mixer.setUniform1f("vX",.01*vX);
-    shader_mixer.setUniform1f("vY",.01*vY);
-    shader_mixer.setUniform1f("vZ",vZ*c_z);
-    shader_mixer.setUniform1f("vRotate",vRotate*c_rotate);
-    shader_mixer.setUniform1f("vHuexMod",1.0f-vHuexMod);
-    shader_mixer.setUniform1f("vHuexOff",vHuexOff*c_huex_off);
-    shader_mixer.setUniform1f("vHuexLfo",vHuexLfo*c_huex_lfo);
-    shader_mixer.end();
-    framebuffer0.end();
+    //the switches
+    p.toroid=toroidSwitch;
+    p.mirrorWrap=mirrorSwitch;
+    p.horizontalMirror=horizontalMirror;
+    p.verticalMirror=verticalMirror;
+    p.brightInvert=brightInvert;
+    p.saturationInvert=saturationInvert;
+    p.hueInvert=hueInvert;
+    p.lumakeyInvert=lumakeyInvertSwitch;
+    return p;
+}
+
+//--------------------------------------------------------------
+void ofApp::draw() {
+    //every pass is a full screen of pixels, and memory bandwidth is what the pi
+    //runs out of first. so: draw each frame straight into the place it will be
+    //stored instead of copying it there, and skip passes that change nothing.
+    
+    fftAssignValues();
+    
+    parametersAssign();
+    
+    //frames are written at falling indexes, so the frame before this one is at +1.
+    //d_delay counts from writeSlot, and 0 means the previous frame
+    const int writeSlot=abs(framebufferLength-framedelayoffset)-1;
+    ofFbo* feedback=pastFrames[(d_delay+1)%framebufferLength];
+    ofFbo* previous=wet_dry_switch==1 ? pastFrames[(writeSlot+1)%framebufferLength] : dryFrame;
+    
+    //everything here is opaque and covers its whole target. no blending, and
+    //clearing first tells the gpu not to load the old contents back in
+    ofDisableAlphaBlending();
+    
+    mixFrame->begin();
+    ofClear(0,0,0,255);
+    const ofShader& mixer=shader_mixer.begin(mixerParams(),feedback->getTexture(),previous->getTexture());
+    drawInput();
+    mixer.end();
+    mixFrame->end();
+    profiler.mark("mix");
+    
+    //feedback mode stores the output in the delay line, feedforward mode
+    //stores the input there and only keeps the last output
+    ofFbo*& output=wet_dry_switch==1 ? pastFrames[writeSlot] : dryFrame;
     
     /**sharpening mode**/
-    sharpenFramebuffer.begin();
-    shaderSharpen.begin();
-    framebuffer0.draw(0,0);
-    shaderSharpen.setUniform1f("sharpenAmount",d_sharpenAmount);
-    shaderSharpen.setUniform1f("vSharpenAmount",vSharpenAmount*c_sharpenAmount);
-    shaderSharpen.end();
-    sharpenFramebuffer.end();
+    const float vSharpen=vSharpenAmount*c_sharpenAmount;
+    if(SharpenShader::isNeeded(d_sharpenAmount,vSharpen)){
+        output->begin();
+        ofClear(0,0,0,255);
+        const ofShader& sharpen=shaderSharpen.begin(d_sharpenAmount,vSharpen);
+        mixFrame->draw(0,0);
+        sharpen.end();
+        output->end();
+    }
+    else{
+        //the replaced frame becomes the next one's canvas. the mixer may have
+        //just read it (longest delay), so it can not be drawn into directly
+        std::swap(mixFrame,output);
+    }
+    profiler.mark("sharpen");
     
-    //framebuffer0.draw(0,0,ofGetWidth(),ofGetHeight());
-    sharpenFramebuffer.draw(0,0,ofGetWidth(),ofGetHeight());
+    output->draw(0,0,ofGetWidth(),ofGetHeight());
+    profiler.mark("output");
     
-    pastFrames[abs(framebufferLength-framedelayoffset)-1].begin(); //eeettt
     if(wet_dry_switch==0){
-        if(inputswitch==0){
-            //videoGrabber.draw(0,0,framebuffer0.getWidth(),framebuffer0.getHeight());
-        }
-        if(inputswitch==1){
-            if(hdmi_aspect_ratio_switch==0){
-                cam1.draw(0,0,640,480);
-            }
-            if(hdmi_aspect_ratio_switch==1){
-                aspect_fix_fbo.draw(0,0,640,480);
-            }
-        }
-        
-        dry_framebuffer.begin();
-        //framebuffer0.draw(0,0);
-        sharpenFramebuffer.draw(0,0);
-        dry_framebuffer.end();
-        
-    }//endifwetdry0
+        pastFrames[writeSlot]->begin();
+        ofClear(0,0,0,255);
+        drawInput();
+        pastFrames[writeSlot]->end();
+        profiler.mark("store input");
+    }
+    ofEnableAlphaBlending();
     
-    if(wet_dry_switch==1){
-        //framebuffer0.draw(0,0);
-        sharpenFramebuffer.draw(0,0);
-    }//endifwetdry1
-    
-    pastFrames[abs(framebufferLength-framedelayoffset)-1].end(); //eeettt
     incIndex();
     
     //p_lock biz
-    if(p_lock_switch==1){
-        p_lock_increment++;
-        p_lock_increment=p_lock_increment%p_lock_size;
+    //the loop always plays. p_lock_switch only decides if knobs are recorded into it
+    p_lock_increment++;
+    if(p_lock_increment>=p_lock_length){
+        //a recording that fills all the space starts looping by itself
+        p_lock_switch=0;
+        p_lock_increment=0;
     }
     
     //ofDrawBitmapString("fps =" + ofToString(ofGetFrameRate())+"fft low =" + ofToString(fftLow)+"fft low_smoothed =" + ofToString(low_value_smoothed)+"fft mid =" + ofToString(fftLow)+"fft mid_smoothed =" + ofToString(mid_value_smoothed), 10, ofGetHeight() - 5 );
@@ -540,9 +507,9 @@ void ofApp::draw() {
     //i use this block of code to print out like useful information for debugging various things and/or just to keep the
     //framerate displayed to make sure i'm not losing any frames while testing out new features.  uncomment the ofDrawBitmap etc etc
     //to print the stuff out on screen
-    ofSetColor(255);
-    string msg="fps="+ofToString(ofGetFrameRate(),2)+" clear switch"+ofToString(clear_switch,5);//+" z="+ofToString(az,5);
+    //string msg="fps="+ofToString(ofGetFrameRate(),2)+" clear switch"+ofToString(clear_switch,5);//+" z="+ofToString(az,5);
     //ofDrawBitmapString(msg,10,10);
+    profiler.endFrame();
 }
 
 //--------------------------------------------------------------
@@ -674,18 +641,117 @@ void ofApp::parametersAssign(){
 }	
 //--------------------------------------------------------------
 void ofApp::newMidiMessage(ofxMidiMessage& msg) {
-    // add the latest message to the message queue
+    // this runs on the midi thread. midibiz takes the messages out once per frame
+    std::lock_guard<std::mutex> lock(midiMutex);
     midiMessages.push_back(msg);
-    // remove any old messages if we have too many
-    while(midiMessages.size() > 2) {
-        midiMessages.erase(midiMessages.begin());
+}
+//------------------------------------------------------------
+//MIDIMAPZONE for the knobs. i is the p_lock number.
+//unipolar knobs go from 0 to 1 and bipolar ones from -1 to 1, times the range.
+//the three switches are the range buttons, and a later one wins over an earlier one
+struct Knob{
+    int control;
+    bool bipolar;
+    float* video;           //videoreactive amount. the delay time has none
+    float* audio[3];        //low, mid and high amounts
+    float range;
+    const bool* rangeSwitch[3];
+    float switchedRange[3];
+};
+const int knobCount=16;
+const Knob knobs[knobCount]={
+    {16, false,&vLumakeyValue,           {&lowC1, &midC1, &highC1}, 1},
+    {17, true, &vMix,                    {&lowC2, &midC2, &highC2}, 1},
+    {18, true, &vHue,                    {&lowC3, &midC3, &highC3}, 1},
+    {19, true, &vSaturation,             {&lowC4, &midC4, &highC4}, 1},
+    {20, true, &vBright,                 {&lowC5, &midC5, &highC5}, 1},
+    {21, true, &vTemporalFilterMix,      {&lowC6, &midC6, &highC6}, 1},
+    {22, false,&vTemporalFilterResonance,{&lowC7, &midC7, &highC7}, 1},
+    {23, false,&vSharpenAmount,          {&lowC8, &midC8, &highC8}, 1},
+    {120,true, &vX,                      {&lowC9, &midC9, &highC9}, 1,{&x_2,&x_5,&x_10},{2,5,10}},
+    {121,true, &vY,                      {&lowC10,&midC10,&highC10},1,{&y_2,&y_5,&y_10},{2,5,10}},
+    {122,true, &vZ,                      {&lowC11,&midC11,&highC11},1,{&z_2,&z_5,&z_10},{2,5,10}},
+    {123,true, &vRotate,                 {&lowC12,&midC12,&highC12},1,{&r_2,&r_5,&r_10},{2,5,10}},
+    {124,false,&vHuexMod,                {&lowC13,&midC13,&highC13},127.0f/32,{&huexx_0,&huexx_1,&huexx_2},{127.0f/64,127.0f/96,1}},
+    {125,true, &vHuexOff,                {&lowC14,&midC14,&highC14},1,{&huexy_0,&huexy_1,&huexy_2},{2,4,8}},
+    {126,true, &vHuexLfo,                {&lowC15,&midC15,&highC15},1,{&huexz_0,&huexz_1,&huexz_2},{2,4,8}},
+    {127,false,nullptr,                  {&lowC16,&midC16,&highC16},1},
+};
+//where each knob was at its last message. -1 is not known yet
+int knobPosition[knobCount]={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
+
+//------------------------------------------------------------
+float knobRange(const Knob& knob){
+    float range=knob.range;
+    for(int i=0;i<3;i++){
+        if(knob.rangeSwitch[i] && *knob.rangeSwitch[i]){range=knob.switchedRange[i];}
+    }
+    return range;
+}
+//------------------------------------------------------------
+//midi has no exact center, so both middle positions count as 0
+float knobValue(const Knob& knob,int position){
+    if(!knob.bipolar){return knobRange(knob)*position/127.0f;}
+    if(position==63 || position==64){return 0;}
+    return knobRange(knob)*(position-MIDI_MAGIC)/MIDI_MAGIC;
+}
+//------------------------------------------------------------
+//latching: a knob takes over a stored value once it gets close to it or moves
+//past it, so nothing jumps and fast turns still catch
+bool knobReaches(const Knob& knob,int from,int to,float stored){
+    //a value from a larger range can be out of reach. the end of the knob catches it
+    const float target=ofClamp(stored,knobValue(knob,0),knobValue(knob,127));
+    const float value=knobValue(knob,to);
+    if(abs(value-target)<CONTROL_THRESHOLD*knobRange(knob)){return true;}
+    if(from<0){return false;}
+    const float before=knobValue(knob,from);
+    return (before<target)!=(value<target);
+}
+//------------------------------------------------------------
+void ofApp::knobMoved(int i,int position){
+    const Knob& knob=knobs[i];
+    const float value=knobValue(knob,position);
+    const int from=knobPosition[i];
+    knobPosition[i]=position;
+    
+    auto follow=[&](bool& active,float& stored){
+        if(!active){active=knobReaches(knob,from,position,stored);}
+        if(active){stored=value;}
+    };
+    
+    bool* bandActive[3]={midiLowActiveFloat,midiMidActiveFloat,midiHighActiveFloat};
+    for(int band=0;band<3;band++){
+        //0 is direct midi, 1 is low, 2 is mid, 3 is high
+        if(audioReactiveControlSwitch==band+1){follow(bandActive[band][i],*knob.audio[band]);}
+        else{bandActive[band][i]=0;}
+    }
+    if(audioReactiveControlSwitch!=0){
+        midiActiveFloat[i]=0;
+        vmidiActiveFloat[i]=0;
+        return;
+    }
+    if(p_lock_0_switch==1){
+        vmidiActiveFloat[i]=0;
+        follow(midiActiveFloat[i],p_lock[i][p_lock_increment]);
+        if(midiActiveFloat[i]){
+            //a knob only sends midi while it moves, so a recording keeps each value
+            //until the next one. when not recording, the knob replaces its motion
+            const int start=p_lock_switch==1 ? p_lock_increment : 0;
+            for(int j=start;j<p_lock_size;j++){p_lock[i][j]=value;}
+        }
+    }
+    if(videoReactiveSwitch==1 && knob.video){
+        midiActiveFloat[i]=0;
+        follow(vmidiActiveFloat[i],*knob.video);
     }
 }
 //------------------------------------------------------------
 void ofApp::p_lockUpdate(){
     for(int i=0;i<p_lock_number;i++){
-        p_lock_smoothed[i]=p_lock[i][p_lock_increment]*(1.0f-p_lock_smooth)+p_lock_smoothed[i]*p_lock_smooth;
-        if(abs(p_lock_smoothed[i])<.05){p_lock_smoothed[i]=0;}
+        const float target=p_lock[i][p_lock_increment];
+        p_lock_smoothed[i]=target*(1.0f-p_lock_smooth)+p_lock_smoothed[i]*p_lock_smooth;
+        //land exactly, so that a control at 0 is really off
+        if(abs(p_lock_smoothed[i]-target)<.001){p_lock_smoothed[i]=target;}
     }
 }
 //-------------------------------------------------------------
@@ -733,31 +799,29 @@ void ofApp::midiSetup(){
 }
 //-------------------------------------------------------------
 void ofApp::fbDeclareAndAllocate(){
-    framebuffer0.allocate(width,height);
-    framebuffer0.begin();
-    ofClear(0,0,0,255);
-    framebuffer0.end();
-    
     aspect_fix_fbo.allocate(width,height);
     aspect_fix_fbo.begin();
     ofClear(0,0,0,255);
     aspect_fix_fbo.end();
     
-    dry_framebuffer.allocate(width,height);
-    dry_framebuffer.begin();
-    ofClear(0,0,0,255);
-    dry_framebuffer.end();
-    
-    sharpenFramebuffer.allocate(width,height);
-    sharpenFramebuffer.begin();
-    ofClear(0,0,0,255);
-    sharpenFramebuffer.end();
-    
-    for(int i=0;i<framebufferLength;i++){
-        pastFrames[i].allocate(width, height);
-        pastFrames[i].begin();
+    for(auto& frame : framePool){
+        frame.allocate(width,height);
+        frame.begin();
         ofClear(0,0,0,255);
-        pastFrames[i].end();
+        frame.end();
+    }
+    for(int i=0;i<framebufferLength;i++){
+        pastFrames[i]=&framePool[i];
+    }
+    mixFrame=&framePool[framebufferLength];
+    dryFrame=&framePool[framebufferLength+1];
+}
+//-------------------------------------------------------------
+void ofApp::clearFrames(){
+    for(ofFbo* frame : pastFrames){
+        frame->begin();
+        ofClear(0,0,0,255);
+        frame->end();
     }
 }
 //-------------------------------------------------------------
@@ -846,15 +910,7 @@ void ofApp::keyPressed(int key) {
     
     if (key == '1') {
         //clear the framebuffer if thats whats up
-        framebuffer0.begin();
-        ofClear(0, 0, 0, 255);
-        framebuffer0.end();
-        for(int i=0;i<framebufferLength;i++){
-            pastFrames[i].begin();
-            ofClear(0,0,0,255);
-            pastFrames[i].end();
-            
-        }//endifor
+        clearFrames();
     }
     
     if(key=='2'){brightInvert=!brightInvert;}
@@ -901,15 +957,7 @@ void ofApp::keyPressed(int key) {
         x_skew=0;
         y_skew=0;
         
-        framebuffer0.begin();
-        ofClear(0, 0, 0, 255);
-        framebuffer0.end();
-        
-        for(int i=0;i<framebufferLength;i++){
-            pastFrames[i].begin();
-            ofClear(0,0,0,255);
-            pastFrames[i].end();
-        }//endifor
+        clearFrames();
     }
 }
 //------------------------------------------------------------------
@@ -919,9 +967,16 @@ void ofApp::midibiz(){
     //bool cc_aspect_switch=0;
     //int cc_aspect_int=0;
     
-    for(unsigned int i = 0; i < midiMessages.size(); ++i) {
+    //take all new messages, so each one is applied once and none are lost
+    std::vector<ofxMidiMessage> newMessages;
+    {
+        std::lock_guard<std::mutex> lock(midiMutex);
+        newMessages.swap(midiMessages);
+    }
+    
+    for(unsigned int i = 0; i < newMessages.size(); ++i) {
         
-        ofxMidiMessage &message = midiMessages[i];
+        ofxMidiMessage &message = newMessages[i];
         
         if(message.status < MIDI_SYSEX) {
             //text << "chan: " << message.channel;
@@ -932,17 +987,13 @@ void ofApp::midibiz(){
                 //run the code and look down in the console
                 //when u move a knob on yr controller keep track of the number that shows up
                 //that is the cc value of the knob
-                //then go down to the part labled 'MIDIMAPZONE'
-                //and change the numbers for each if message.control== statement to the values
-                //on yr controller
+                //then change the number in the knobs table (look for MIDIMAPZONE), or in
+                //the message.control== lines below for the buttons.
+                //the table also sets which knobs are bipolar (-1.0 to 1.0) and which
+                //are unipolar (0.0 to 1.0)
                 
                 // cout << "message.control"<< message.control<< endl;
                 // cout << "message.value"<< message.value<< endl;
-                
-                //MIDIMAPZONE
-                //these are mostly all set to output bipolor controls at this moment (ranging from -1.0 to 1.0)
-                //if u uncomment the second line on each of these if statements that will switch thems to unipolor
-                //controls (ranging from 0.0to 1.0) if  you prefer
                 
                 //videoreactive
                 if(message.control==39){
@@ -984,14 +1035,19 @@ void ofApp::midibiz(){
                     if(message.value==127){
                         p_lock_switch=1;
                         for(int i=0;i<p_lock_number;i++){
-                            p_lock_smoothed[i]=0;
+                            const float now=p_lock[i][p_lock_increment];
                             for(int j=0;j<p_lock_size;j++){
-                                p_lock[i][j]=p_lock[i][p_lock_increment];
+                                p_lock[i][j]=now;
                             }
                         }
+                        p_lock_increment=0;
+                        p_lock_length=p_lock_size;
                     }
-                    if(message.value==0){
+                    if(message.value==0 && p_lock_switch==1){
+                        //what was recorded so far is the loop, and it starts right away
                         p_lock_switch=0;
+                        p_lock_length=max(1,p_lock_increment);
+                        p_lock_increment=0;
                     }
                 }
                 if(message.control==32){
@@ -1201,1264 +1257,9 @@ void ofApp::midibiz(){
                     }
                 }
                 //CONTINUOUS CONTROLS
-                if(message.control==16){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[0]=0;
-                        midiMidActiveFloat[0]=0;
-                        midiHighActiveFloat[0]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[0]=0;
-                            if(abs(message.value/127.0f-p_lock[0][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[0]=1;
-                            }
-                            if(midiActiveFloat[0]==1){
-                                p_lock[0][p_lock_increment]=message.value/127.0f;
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[0]=0;
-                            if(abs(message.value/127.0f-vLumakeyValue)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[0]=1;
-                            }
-                            if(vmidiActiveFloat[0]==1){
-                                vLumakeyValue=message.value/127.0f;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[0]=0;
-                        vmidiActiveFloat[0]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[0]=0;
-                        midiHighActiveFloat[0]=0;
-                        if(abs(message.value/127.0f-lowC1)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[0]=1;
-                        }
-                        if(midiLowActiveFloat[0]==1){
-                            lowC1=message.value/127.0f;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[0]=0;
-                        midiHighActiveFloat[0]=0;
-                        if(abs(message.value/127.0f-midC1)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[0]=1;
-                        }
-                        if(midiMidActiveFloat[0]==1){
-                            midC1=message.value/127.0f;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[0]=0;
-                        midiMidActiveFloat[0]=0;
-                        if(abs(message.value/127.0f-highC1)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[0]=1;
-                        }
-                        if(midiHighActiveFloat[0]==1){
-                            highC1=message.value/127.0f;
-                        }
-                    }
-                }
-                if(message.control==17){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[1]=0;
-                        midiMidActiveFloat[1]=0;
-                        midiHighActiveFloat[1]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[1]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[1][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[1]=1;
-                            }
-                            if(midiActiveFloat[1]==1){
-                                p_lock[1][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[1]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vMix)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[1]=1;
-                            }
-                            if(vmidiActiveFloat[1]==1){
-                                vMix=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[1]=0;
-                        vmidiActiveFloat[1]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[1]=0;
-                        midiHighActiveFloat[1]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC2)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[1]=1;
-                        }
-                        if(midiLowActiveFloat[1]==1){
-                            lowC2=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[1]=0;
-                        midiHighActiveFloat[1]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC2)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[1]=1;
-                        }
-                        if(midiMidActiveFloat[1]==1){
-                            midC2=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[1]=0;
-                        midiMidActiveFloat[1]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC2)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[1]=1;
-                        }
-                        if(midiHighActiveFloat[1]==1){
-                            highC2=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                }
-                //c3 maps to fb hue
-                if(message.control==18){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[2]=0;
-                        midiMidActiveFloat[2]=0;
-                        midiHighActiveFloat[2]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[2]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[2][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[2]=1;
-                            }
-                            if(midiActiveFloat[2]==1){
-                                p_lock[2][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[2]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vHue)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[2]=1;
-                            }
-                            if(vmidiActiveFloat[2]==1){
-                                vHue=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[2]=0;
-                        vmidiActiveFloat[2]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[2]=0;
-                        midiHighActiveFloat[2]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC3)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[2]=1;
-                        }
-                        if(midiLowActiveFloat[2]==1){
-                            lowC3=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[2]=0;
-                        midiHighActiveFloat[2]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC3)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[2]=1;
-                        }
-                        if(midiMidActiveFloat[2]==1){
-                            midC3=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[2]=0;
-                        midiMidActiveFloat[2]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC3)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[2]=1;
-                        }
-                        if(midiHighActiveFloat[2]==1){
-                            highC3=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                }
-                //c4 maps to fb satx
-                if(message.control==19){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[3]=0;
-                        midiMidActiveFloat[3]=0;
-                        midiHighActiveFloat[3]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[3]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[3][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[3]=1;
-                            }
-                            if(midiActiveFloat[3]==1){
-                                p_lock[3][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[3]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vSaturation)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[3]=1;
-                            }
-                            if(vmidiActiveFloat[3]==1){
-                                vSaturation=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[3]=0;
-                        vmidiActiveFloat[3]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[3]=0;
-                        midiHighActiveFloat[3]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC4)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[3]=1;
-                        }
-                        if(midiLowActiveFloat[3]==1){
-                            lowC4=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[3]=0;
-                        midiHighActiveFloat[3]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC4)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[3]=1;
-                        }
-                        if(midiMidActiveFloat[3]==1){
-                            midC4=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[3]=0;
-                        midiMidActiveFloat[3]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC4)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[3]=1;
-                        }
-                        if(midiHighActiveFloat[3]==1){
-                            highC4=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                }
-                //c5 maps to fb brightx
-                if(message.control==20){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[4]=0;
-                        midiMidActiveFloat[4]=0;
-                        midiHighActiveFloat[4]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[4]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[4][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[4]=1;
-                            }
-                            if(midiActiveFloat[4]==1){
-                                p_lock[4][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[4]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vBright)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[4]=1;
-                            }
-                            if(vmidiActiveFloat[4]==1){
-                                vBright=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[4]=0;
-                        vmidiActiveFloat[4]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[4]=0;
-                        midiHighActiveFloat[4]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC5)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[4]=1;
-                        }
-                        if(midiLowActiveFloat[4]==1){
-                            lowC5=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[4]=0;
-                        midiHighActiveFloat[4]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC5)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[4]=1;
-                        }
-                        if(midiMidActiveFloat[4]==1){
-                            midC5=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[4]=0;
-                        midiMidActiveFloat[4]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC5)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[4]=1;
-                        }
-                        if(midiHighActiveFloat[4]==1){
-                            highC5=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                }
-                //c6 maps to temporal filter
-                if(message.control==21){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[5]=0;
-                        midiMidActiveFloat[5]=0;
-                        midiHighActiveFloat[5]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[5]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[5][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[5]=1;
-                            }
-                            if(midiActiveFloat[5]==1){
-                                p_lock[5][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[5]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vTemporalFilterMix)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[5]=1;
-                            }
-                            if(vmidiActiveFloat[5]==1){
-                                vTemporalFilterMix =(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[5]=0;
-                        vmidiActiveFloat[5]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[5]=0;
-                        midiHighActiveFloat[5]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC6)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[5]=1;
-                        }
-                        if(midiLowActiveFloat[5]==1){
-                            lowC6=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[5]=0;
-                        midiHighActiveFloat[5]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC6)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[5]=1;
-                        }
-                        if(midiMidActiveFloat[5]==1){
-                            midC6=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[5]=0;
-                        midiMidActiveFloat[5]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC6)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[5]=1;
-                        }
-                        if(midiHighActiveFloat[5]==1){
-                            highC6=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                        }
-                    }
-                }
-                //c7 maps to temporal filter resonance
-                if(message.control==22){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[6]=0;
-                        midiMidActiveFloat[6]=0;
-                        midiHighActiveFloat[6]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[6]=0;
-                            if(abs(message.value/127.0f-p_lock[6][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[6]=1;
-                            }
-                            if(midiActiveFloat[6]==1){
-                                p_lock[6][p_lock_increment]=message.value/127.0f;
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[6]=0;
-                            if(abs(message.value/127.0f-vTemporalFilterResonance)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[6]=1;
-                            }
-                            if(vmidiActiveFloat[6]==1){
-                                vTemporalFilterResonance=message.value/127.0f;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[6]=0;
-                        vmidiActiveFloat[6]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[6]=0;
-                        midiHighActiveFloat[6]=0;
-                        if(abs(message.value/127.0f-lowC7)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[6]=1;
-                        }
-                        if(midiLowActiveFloat[6]==1){
-                            lowC7=message.value/127.0f;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[6]=0;
-                        midiHighActiveFloat[6]=0;
-                        if(abs(message.value/127.0f-midC7)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[6]=1;
-                        }
-                        if(midiMidActiveFloat[6]==1){
-                            midC7=message.value/127.0f;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[6]=0;
-                        midiMidActiveFloat[6]=0;
-                        if(abs(message.value/127.0f-highC7)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[6]=1;
-                        }
-                        if(midiHighActiveFloat[6]==1){
-                            highC7=message.value/127.0f;
-                        }
-                    }
-                }
-                //c8 maps to sharpen
-                if(message.control==23){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[7]=0;
-                        midiMidActiveFloat[7]=0;
-                        midiHighActiveFloat[7]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[7]=0;
-                            if(abs(message.value/127.0f-p_lock[7][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[7]=1;
-                            }
-                            if(midiActiveFloat[7]==1){
-                                p_lock[7][p_lock_increment]=message.value/127.0f;
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[7]=0;
-                            if(abs(message.value/127.0f-vSharpenAmount)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[7]=1;
-                            }
-                            if(vmidiActiveFloat[7]==1){
-                                vSharpenAmount=message.value/127.0f;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[7]=0;
-                        vmidiActiveFloat[7]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[7]=0;
-                        midiHighActiveFloat[7]=0;
-                        if(abs(message.value/127.0f-lowC8)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[7]=1;
-                        }
-                        if(midiLowActiveFloat[7]==1){
-                            lowC8=message.value/127.0f;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[7]=0;
-                        midiHighActiveFloat[7]=0;
-                        if(abs(message.value/127.0f-midC8)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[7]=1;
-                        }
-                        if(midiMidActiveFloat[7]==1){
-                            midC8=message.value/127.0f;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[7]=0;
-                        midiMidActiveFloat[7]=0;
-                        if(abs(message.value/127.0f-highC8)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[7]=1;
-                        }
-                        if(midiHighActiveFloat[7]==1){
-                            highC8=message.value/127.0f;
-                        }
-                    }
-                }
-                //c9 maps to fb x displace
-                if(message.control==120){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[8]=0;
-                        midiMidActiveFloat[8]=0;
-                        midiHighActiveFloat[8]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[8]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[8][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[8]=1;
-                            }
-                            if(midiActiveFloat[8]==1){
-                                p_lock[8][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(x_2==TRUE){
-                                    p_lock[8][p_lock_increment]=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(x_5==TRUE){
-                                    p_lock[8][p_lock_increment]=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(x_10==TRUE){
-                                    p_lock[8][p_lock_increment]=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[8]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vX)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[8]=1;
-                            }
-                            if(vmidiActiveFloat[8]==1){
-                                vX=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(x_2==TRUE){
-                                    vX=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(x_5==TRUE){
-                                    vX=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(x_10==TRUE){
-                                    vX=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[8]=0;
-                        vmidiActiveFloat[8]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[8]=0;
-                        midiHighActiveFloat[8]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC9)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[8]=1;
-                        }
-                        if(midiLowActiveFloat[8]==1){
-                            lowC9=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(x_2==TRUE){
-                                lowC9=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(x_5==TRUE){
-                                lowC9=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(x_10==TRUE){
-                                lowC9=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[8]=0;
-                        midiHighActiveFloat[8]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC9)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[8]=1;
-                        }
-                        if(midiMidActiveFloat[8]==1){
-                            midC9=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(x_2==TRUE){
-                                midC9=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(x_5==TRUE){
-                                midC9=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(x_10==TRUE){
-                                midC9=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[8]=0;
-                        midiMidActiveFloat[8]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC9)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[8]=1;
-                        }
-                        if(midiHighActiveFloat[8]==1){
-                            highC9=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(x_2==TRUE){
-                                highC9=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(x_5==TRUE){
-                                highC9=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(x_10==TRUE){
-                                highC9=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                }
-                if(message.control==121){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[9]=0;
-                        midiMidActiveFloat[9]=0;
-                        midiHighActiveFloat[9]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[9]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[9][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[9]=1;
-                            }
-                            if(midiActiveFloat[9]==1){
-                                p_lock[9][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(y_2==TRUE){
-                                    p_lock[9][p_lock_increment]=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(y_5==TRUE){
-                                    p_lock[9][p_lock_increment]=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(y_10==TRUE){
-                                    p_lock[9][p_lock_increment]=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[9]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vY)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[9]=1;
-                            }
-                            if(vmidiActiveFloat[9]==1){
-                                vY=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(y_2==TRUE){
-                                    vY=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(y_5==TRUE){
-                                    vY=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(y_10==TRUE){
-                                    vY=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[9]=0;
-                        vmidiActiveFloat[9]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[9]=0;
-                        midiHighActiveFloat[9]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC10)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[9]=1;
-                        }
-                        if(midiLowActiveFloat[9]==1){
-                            lowC10=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(y_2==TRUE){
-                                lowC10=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(y_5==TRUE){
-                                lowC10=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(y_10==TRUE){
-                                lowC10=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[9]=0;
-                        midiHighActiveFloat[9]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC10)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[9]=1;
-                        }
-                        if(midiMidActiveFloat[9]==1){
-                            midC10=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(y_2==TRUE){
-                                midC10=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(y_5==TRUE){
-                                midC10=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(y_10==TRUE){
-                                midC10=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[9]=0;
-                        midiMidActiveFloat[9]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC10)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[9]=1;
-                        }
-                        if(midiHighActiveFloat[9]==1){
-                            highC10=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(y_2==TRUE){
-                                highC10=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(y_5==TRUE){
-                                highC10=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(y_10==TRUE){
-                                highC10=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                }
-                //z displace
-                if(message.control==122){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[10]=0;
-                        midiMidActiveFloat[10]=0;
-                        midiHighActiveFloat[10]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[10]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[10][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[10]=1;
-                            }
-                            if(midiActiveFloat[10]==1){
-                                p_lock[10][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(z_2==TRUE){
-                                    p_lock[10][p_lock_increment]=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(z_5==TRUE){
-                                    p_lock[10][p_lock_increment]=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(z_10==TRUE){
-                                    p_lock[10][p_lock_increment]=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[10]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vZ)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[10]=1;
-                            }
-                            if(vmidiActiveFloat[10]==1){
-                                vZ=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(z_2==TRUE){
-                                    vZ=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(z_5==TRUE){
-                                    vZ=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(z_10==TRUE){
-                                    vZ=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[10]=0;
-                        vmidiActiveFloat[10]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[10]=0;
-                        midiHighActiveFloat[10]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC11)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[10]=1;
-                        }
-                        if(midiLowActiveFloat[10]==1){
-                            lowC11=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(z_2==TRUE){
-                                lowC11=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(z_5==TRUE){
-                                lowC11=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(z_10==TRUE){
-                                lowC11=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[10]=0;
-                        midiHighActiveFloat[10]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC11)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[10]=1;
-                        }
-                        if(midiMidActiveFloat[10]==1){
-                            midC11=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(z_2==TRUE){
-                                midC11=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(z_5==TRUE){
-                                midC11=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(z_10==TRUE){
-                                midC11=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[10]=0;
-                        midiMidActiveFloat[10]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC11)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[10]=1;
-                        }
-                        if(midiHighActiveFloat[10]==1){
-                            highC11=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(z_2==TRUE){
-                                highC11=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(z_5==TRUE){
-                                highC11=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(z_10==TRUE){
-                                highC11=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                }
-                //rotations
-                if(message.control==123){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[11]=0;
-                        midiMidActiveFloat[11]=0;
-                        midiHighActiveFloat[11]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[11]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[11][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[11]=1;
-                            }
-                            if(midiActiveFloat[11]==1){
-                                p_lock[11][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                
-                                if(r_2==TRUE){
-                                    p_lock[11][p_lock_increment]=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(r_5==TRUE){
-                                    p_lock[11][p_lock_increment]=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(r_10==TRUE){
-                                    p_lock[11][p_lock_increment]=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[11]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vRotate)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[11]=1;
-                            }
-                            if(vmidiActiveFloat[11]==1){
-                                vRotate=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(r_2==TRUE){
-                                    vRotate=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(r_5==TRUE){
-                                    vRotate=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(r_10==TRUE){
-                                    vRotate=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[11]=0;
-                        vmidiActiveFloat[11]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[11]=0;
-                        midiHighActiveFloat[11]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC12)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[11]=1;
-                        }
-                        if(midiLowActiveFloat[11]==1){
-                            lowC12=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(r_2==TRUE){
-                                lowC12=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(r_5==TRUE){
-                                lowC12=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(r_10==TRUE){
-                                lowC12=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[11]=0;
-                        midiHighActiveFloat[11]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC12)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[11]=1;
-                        }
-                        if(midiMidActiveFloat[11]==1){
-                            midC12=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(r_2==TRUE){
-                                midC12=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(r_5==TRUE){
-                                midC12=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(r_10==TRUE){
-                                midC12=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[11]=0;
-                        midiMidActiveFloat[11]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC12)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[11]=1;
-                        }
-                        if(midiHighActiveFloat[11]==1){
-                            highC12=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(r_2==TRUE){
-                                highC12=2.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(r_5==TRUE){
-                                highC12=5.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(r_10==TRUE){
-                                highC12=10.0*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                }
-                if(message.control==124){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[12]=0;
-                        midiMidActiveFloat[12]=0;
-                        midiHighActiveFloat[12]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[12]=0;
-                            if(abs(message.value/127.0f-p_lock[12][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[12]=1;
-                            }
-                            if(midiActiveFloat[12]==1){
-                                p_lock[12][p_lock_increment]=(message.value)/32.0f;
-                                if(huexx_0==TRUE){
-                                    p_lock[12][p_lock_increment]=message.value/64.0f;
-                                }
-                                if(huexx_1==TRUE){
-                                    p_lock[12][p_lock_increment]=message.value/96.0f;
-                                }
-                                if(huexx_2==TRUE){
-                                    p_lock[12][p_lock_increment]=message.value/127.0f;
-                                }
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[12]=0;
-                            if(abs(message.value/127.0f-vHuexMod)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[12]=1;
-                            }
-                            if(vmidiActiveFloat[12]==1){
-                                vHuexMod=(message.value)/32.0f;
-                                if(huexx_0==TRUE){
-                                    vHuexMod=message.value/64.0f;
-                                }
-                                if(huexx_1==TRUE){
-                                    vHuexMod=message.value/96.0f;
-                                }
-                                if(huexx_2==TRUE){
-                                    vHuexMod=message.value/127.0f;
-                                }
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[12]=0;
-                        vmidiActiveFloat[12]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[12]=0;
-                        midiHighActiveFloat[12]=0;
-                        if(abs(message.value/127.0f-lowC13)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[12]=1;
-                        }
-                        if(midiLowActiveFloat[12]==1){
-                            lowC13=(message.value)/32.0f;
-                            if(huexx_0==TRUE){
-                                lowC13=message.value/64.0f;
-                            }
-                            if(huexx_1==TRUE){
-                                lowC13=message.value/96.0f;
-                            }
-                            if(huexx_2==TRUE){
-                                lowC13=message.value/127.0f;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[12]=0;
-                        midiHighActiveFloat[12]=0;
-                        if(abs(message.value/127.0f-midC13)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[12]=1;
-                        }
-                        if(midiMidActiveFloat[12]==1){
-                            midC13=(message.value)/32.0f;
-                            if(huexx_0==TRUE){
-                                midC13=message.value/64.0f;
-                            }
-                            if(huexx_1==TRUE){
-                                midC13=message.value/96.0f;
-                            }
-                            if(huexx_2==TRUE){
-                                midC13=message.value/127.0f;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[12]=0;
-                        midiMidActiveFloat[12]=0;
-                        if(abs(message.value/127.0f-highC13)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[12]=1;
-                        }
-                        if(midiHighActiveFloat[12]==1){
-                            highC13=(message.value)/32.0f;
-                            if(huexx_0==TRUE){
-                                highC13=message.value/64.0f;
-                            }
-                            if(huexx_1==TRUE){
-                                highC13=message.value/96.0f;
-                            }
-                            if(huexx_2==TRUE){
-                                highC13=message.value/127.0f;
-                            }
-                        }
-                    }
-                }
-                if(message.control==125){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[13]=0;
-                        midiMidActiveFloat[13]=0;
-                        midiHighActiveFloat[13]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[13]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[13][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[13]=1;
-                            }
-                            if(midiActiveFloat[13]==1){
-                                p_lock[13][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(huexy_0==TRUE){
-                                    p_lock[13][p_lock_increment]=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexy_1==TRUE){
-                                    p_lock[13][p_lock_increment]=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexy_2==TRUE){
-                                    p_lock[13][p_lock_increment]=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[13]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vHuexOff)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[13]=1;
-                            }
-                            if(vmidiActiveFloat[13]==1){
-                                vHuexOff=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(huexy_0==TRUE){
-                                    vHuexOff=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexy_1==TRUE){
-                                    vHuexOff=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexy_2==TRUE){
-                                    vHuexOff=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[13]=0;
-                        vmidiActiveFloat[13]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[13]=0;
-                        midiHighActiveFloat[13]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC14)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[13]=1;
-                        }
-                        if(midiLowActiveFloat[13]==1){
-                            lowC14=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(huexy_0==TRUE){
-                                lowC14=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(huexy_1==TRUE){
-                                lowC14=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(huexy_2==TRUE){
-                                lowC14=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[13]=0;
-                        midiHighActiveFloat[13]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC14)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[13]=1;
-                        }
-                        if(midiMidActiveFloat[13]==1){
-                            midC14=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(huexy_0==TRUE){
-                                midC14=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(huexy_1==TRUE){
-                                midC14=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(huexy_2==TRUE){
-                                midC14=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[13]=0;
-                        midiMidActiveFloat[13]=0;
-                        if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC14)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[13]=1;
-                        }
-                        if(midiHighActiveFloat[13]==1){
-                            highC14=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            if(huexy_0==TRUE){
-                                highC14=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(huexy_1==TRUE){
-                                highC14=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                            if(huexy_2==TRUE){
-                                highC14=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                            }
-                        }
-                    }
-                }
-                if(message.control==126){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[14]=0;
-                        midiMidActiveFloat[14]=0;
-                        midiHighActiveFloat[14]=0;
-                        if(p_lock_0_switch==1){
-                            vmidiActiveFloat[14]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-p_lock[14][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[14]=1;
-                            }
-                            if(midiActiveFloat[14]==1){
-                                p_lock[14][p_lock_increment]=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(huexz_0==TRUE){
-                                    p_lock[14][p_lock_increment]=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_1==TRUE){
-                                    p_lock[14][p_lock_increment]=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_2==TRUE){
-                                    p_lock[14][p_lock_increment]=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(videoReactiveSwitch==1){
-                            midiActiveFloat[14]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-vHuexLfo)<CONTROL_THRESHOLD){
-                                vmidiActiveFloat[14]=1;
-                            }
-                            if(vmidiActiveFloat[14]==1){
-                                vHuexLfo=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(huexz_0==TRUE){
-                                    vHuexLfo=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_1==TRUE){
-                                    vHuexLfo=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_2==TRUE){
-                                    vHuexLfo=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(audioReactiveControlSwitch!=0){
-                            midiActiveFloat[14]=0;
-                            vmidiActiveFloat[14]=0;
-                        }
-                        if(audioReactiveControlSwitch==1){
-                            midiMidActiveFloat[14]=0;
-                            midiHighActiveFloat[14]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-lowC15)<CONTROL_THRESHOLD){
-                                midiLowActiveFloat[14]=1;
-                            }
-                            if(midiLowActiveFloat[14]==1){
-                                lowC15=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(huexz_0==TRUE){
-                                    lowC15=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_1==TRUE){
-                                    lowC15=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_2==TRUE){
-                                    lowC15=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(audioReactiveControlSwitch==2){
-                            midiLowActiveFloat[14]=0;
-                            midiHighActiveFloat[14]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-midC15)<CONTROL_THRESHOLD){
-                                midiMidActiveFloat[14]=1;
-                            }
-                            if(midiMidActiveFloat[14]==1){
-                                midC15=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(huexz_0==TRUE){
-                                    midC15=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_1==TRUE){
-                                    midC15=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_2==TRUE){
-                                    midC15=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                        if(audioReactiveControlSwitch==3){
-                            midiLowActiveFloat[14]=0;
-                            midiMidActiveFloat[14]=0;
-                            if(abs((message.value-MIDI_MAGIC)/MIDI_MAGIC-highC15)<CONTROL_THRESHOLD){
-                                midiHighActiveFloat[14]=1;
-                            }
-                            if(midiHighActiveFloat[14]==1){
-                                highC15=(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                if(huexz_0==TRUE){
-                                    highC15=2.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_1==TRUE){
-                                    highC15=4.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                                if(huexz_2==TRUE){
-                                    highC15=8.0f*(message.value-MIDI_MAGIC)/MIDI_MAGIC;
-                                }
-                            }
-                        }
-                    }
-                }
-                if(message.control==127){
-                    if(audioReactiveControlSwitch==0){
-                        midiLowActiveFloat[15]=0;
-                        midiMidActiveFloat[15]=0;
-                        midiHighActiveFloat[15]=0;
-                        if(p_lock_0_switch==1){
-                            if(abs(message.value/127.0f-p_lock[15][p_lock_increment])<CONTROL_THRESHOLD){
-                                midiActiveFloat[15]=1;
-                            }
-                            if(midiActiveFloat[15]==1){
-                                p_lock[15][p_lock_increment]=(message.value)/127.0;
-                            }
-                        }
-                    }
-                    if(audioReactiveControlSwitch!=0){
-                        midiActiveFloat[15]=0;
-                        vmidiActiveFloat[15]=0;
-                    }
-                    if(audioReactiveControlSwitch==1){
-                        midiMidActiveFloat[15]=0;
-                        midiHighActiveFloat[15]=0;
-                        if(abs(message.value/127.0f-lowC16)<CONTROL_THRESHOLD){
-                            midiLowActiveFloat[15]=1;
-                        }
-                        if(midiLowActiveFloat[15]==1){
-                            lowC16=message.value/127.0f;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==2){
-                        midiLowActiveFloat[15]=0;
-                        midiHighActiveFloat[15]=0;
-                        if(abs(message.value/127.0f-midC16)<CONTROL_THRESHOLD){
-                            midiMidActiveFloat[15]=1;
-                        }
-                        if(midiMidActiveFloat[15]==1){
-                            midC16=message.value/127.0f;
-                        }
-                    }
-                    if(audioReactiveControlSwitch==3){
-                        midiLowActiveFloat[15]=0;
-                        midiMidActiveFloat[15]=0;
-                        if(abs(message.value/127.0f-highC16)<CONTROL_THRESHOLD){
-                            midiHighActiveFloat[15]=1;
-                        }
-                        if(midiHighActiveFloat[15]==1){
-                            highC16=message.value/127.0f;
-                        }
-                    }
+                //the cc numbers and ranges are in the knobs table
+                for(int k=0;k<knobCount;k++){
+                    if(message.control==knobs[k].control){knobMoved(k,message.value);}
                 }
                 if(message.control==60){
                     if(message.value==127){
@@ -2545,14 +1346,7 @@ void ofApp::midibiz(){
                         if(clear_switch==0){
                             clear_switch=1;
                             //clear the framebuffer if thats whats up
-                            framebuffer0.begin();
-                            ofClear(0, 0, 0, 255);
-                            framebuffer0.end();
-                            for(int i=0;i<framebufferLength;i++){
-                                pastFrames[i].begin();
-                                ofClear(0,0,0,255);
-                                pastFrames[i].end();
-                            }
+                            clearFrames();
                         }
                     }
                 }

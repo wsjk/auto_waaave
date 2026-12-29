@@ -1,3 +1,5 @@
+// MixerShader.cpp prepends SHARPEN_BOOST when sharpenAmount is above zero.
+// The app skips this pass completely when there is nothing to sharpen.
 precision highp float;
 
 uniform sampler2D tex0;
@@ -6,6 +8,13 @@ uniform float sharpenAmount;
 uniform float vSharpenAmount;
 varying vec2 texCoordVarying;
 
+//-------------------------
+float brightness(in vec2 offset)
+{
+    vec3 c = texture2D(tex0, texCoordVarying + offset).rgb;
+    return max(max(c.r, c.g), c.b);
+}
+#ifdef SHARPEN_BOOST
 //-------------------------
 vec3 rgb2hsb(in vec3 c)
 {
@@ -20,49 +29,34 @@ vec3 rgb2hsb(in vec3 c)
 //---------------------------
 vec3 hsb2rgb(in vec3 c)
 {
-    vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
-    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
-    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+    vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+    return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
 }
+#endif
 //-------------------------
 void main()
 {
-	vec4 outColor=vec4(1.0,0.0,1.0,1.0);
-	//first we try to just sharpen brightness
-	
-	
-	float colorSharpenBright=0.0;
-	float X=2.0*.0015625;
-	float Y=2.0*.0020833;
-	
-	//colorSharpenBright=rbg2hsb(texture2D(tex0, texCoordVarying+vec2(X,0.0))).z;
-	
-	colorSharpenBright = //rgb2hsb(texture2D(tex0, texCoordVarying+vec2(X,0.0)).rgb).z +
-			//rgb2hsb(texture2D(tex0, texCoordVarying+vec2(-X,0.0)).rgb).z +
-			rgb2hsb(texture2D(tex0, texCoordVarying+vec2(X,Y)).rgb).z +
-			rgb2hsb(texture2D(tex0, texCoordVarying+vec2(-X,Y)).rgb).z +
-			rgb2hsb(texture2D(tex0, texCoordVarying+vec2(-X,-Y)).rgb).z +
-			rgb2hsb(texture2D(tex0, texCoordVarying+vec2(X,-Y)).rgb).z;
-			//rgb2hsb(texture2D(tex0, texCoordVarying+vec2(0.0,-Y)).rgb).z +
-			//rgb2hsb(texture2D(tex0, texCoordVarying+vec2(.0,Y)).rgb).z;
-			
-	colorSharpenBright=colorSharpenBright*.125;		
-	
-	vec4 ogColor=texture2D(tex0,texCoordVarying);
-	vec3 ogColorHSB=rgb2hsb(ogColor.rgb);
-	
-	float VVV=ogColorHSB.z;
-	
-	ogColorHSB.z-=sharpenAmount*colorSharpenBright+(colorSharpenBright*vSharpenAmount*VVV);
-	
+	//sharpen brightness only: two pixels out on each diagonal
+	const float X = 2.0*.0015625;
+	const float Y = 2.0*.0020833;
+	float around = .125*(brightness(vec2(X, Y)) + brightness(vec2(-X, Y)) +
+	                     brightness(vec2(-X, -Y)) + brightness(vec2(X, -Y)));
+
+	vec3 color = texture2D(tex0, texCoordVarying).rgb;
+	float bright = max(max(color.r, color.g), color.b);
+	float amount = sharpenAmount + vSharpenAmount*bright;
+	float sharpened = bright - amount*around;
+
+#ifdef SHARPEN_BOOST
 	//got to boost that bb
-	if(sharpenAmount>0.0){
-	ogColorHSB.z*=(1.0+sharpenAmount*.45+.45*(vSharpenAmount*VVV));
-	ogColorHSB.x*=(1.0+sharpenAmount*.25+.25*(vSharpenAmount*VVV));	
-	}
-	
-	outColor.rgb=hsb2rgb(ogColorHSB);
-	outColor.a=1.0;
-	//color.rgb=1.0-color.rgb;
-	gl_FragColor = outColor;//texture2D(tex0,texCoordVarying);
+	vec3 hsb = rgb2hsb(color);
+	hsb.z = sharpened*(1.0 + .45*amount);
+	hsb.x *= 1.0 + .25*amount;
+	color = hsb2rgb(hsb);
+#else
+	//hue and saturation stay, so scaling by brightness is enough
+	color = sharpened*(1.0 - (bright - color)/(bright + 1.0e-10));
+#endif
+
+	gl_FragColor = vec4(color, 1.0);
 }
