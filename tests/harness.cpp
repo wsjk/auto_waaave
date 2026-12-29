@@ -204,6 +204,17 @@ static int testRecording(ofApp& app) {
     for (int i = 1; i <= 4; i++) all &= near(*max_element(p_lock[i], p_lock[i] + LOOP), (100 - 63.5) / 63.5);
     check(all, "four knobs moved in one frame all arrive");
 
+    // Press record, move a knob, press record again.
+    run(LOOP);
+    const vector<float> recording = run(LOOP);
+    Script::send(app, RECORD, 0);
+    check(run(LOOP) == recording && run(LOOP) == recording, "stopping the recording keeps it playing");
+    const float xRange = *max_element(p_lock[X], p_lock[X] + LOOP) - *min_element(p_lock[X], p_lock[X] + LOOP);
+    for (int v = 80; v <= 100; v++) { Script::send(app, CC_ROTATE, v); run(1); }
+    run(20);
+    check(range(run(LOOP)) == 0 && near(p_lock_smoothed[ROTATE], (100 - 63.5) / 63.5), "then moving its knob takes over again");
+    check(xRange > .1 && *max_element(p_lock[X], p_lock[X] + LOOP) - *min_element(p_lock[X], p_lock[X] + LOOP) == xRange, "and leaves the other motion playing");
+
     Script::send(app, 59, 127);
     run(30);
     bool zero = true;
