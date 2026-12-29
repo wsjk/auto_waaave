@@ -159,67 +159,77 @@ static void step(ofApp& app, Script& s, int f, int shift) {
 // ---- motion recording ------------------------------------------------------
 // Compared with what it should do, not with the original, which erased its own
 // recordings.
-extern float p_lock[17][240], p_lock_smoothed[17];
+extern float p_lock_smoothed[17];
 
 static int testRecording(ofApp& app) {
-    enum { X = 8, ROTATE = 11, CC_X = 120, CC_ROTATE = 123, RECORD = 55, LOOP = 240 };
+    enum { X = 8, ROTATE = 11, CC_X = 120, CC_ROTATE = 123, RECORD = 55, RESET = 59, LONGEST = 900 };
     int failures = 0;
     auto check = [&](bool ok, const char* what) { printf("%s recording: %s\n", ok ? "ok  " : "FAIL", what); failures += !ok; };
+    int watched = ROTATE;
+    vector<float> all;                             // the watched knob, one value per frame
     auto run = [&](int n) {
-        vector<float> rotate;
-        while (n--) { mock::frame++; app.update(); app.draw(); rotate.push_back(p_lock_smoothed[ROTATE]); }
-        return rotate;
+        vector<float> v;
+        while (n--) { mock::frame++; app.update(); app.draw(); v.push_back(p_lock_smoothed[watched]); }
+        all.insert(all.end(), v.begin(), v.end());
+        return v;
     };
+    auto sweep = [&](int cc, int from, int to) { for (int v = from; v != to; v += to > from ? 1 : -1) { Script::send(app, cc, v); run(1); } };
+    auto norm = [](int v) { return (v - 63.5f) / 63.5f; };
     auto near = [](float a, float b) { return fabs(a - b) < .02; };
     auto range = [](const vector<float>& v) { return *max_element(v.begin(), v.end()) - *min_element(v.begin(), v.end()); };
 
-    for (int v = 64; v <= 95; v++) { Script::send(app, CC_X, v); run(1); }
+    sweep(CC_X, 64, 96);
     run(20);
     const float x = p_lock_smoothed[X];
     Script::send(app, RECORD, 127);
     bool steady = true;
+    all.clear();
     for (int i = 0; i < 30; i++) { run(1); steady &= near(p_lock_smoothed[X], x); }
     check(steady, "pressing record leaves the knobs alone");
 
-    for (int v = 64; v <= 110; v++) { Script::send(app, CC_ROTATE, v); run(1); }
-    const vector<float> pause = run(12);
-    check(near(pause.back(), (110 - 63.5) / 63.5), "a short pause holds the value");
-    for (int v = 110; v >= 80; v--) { Script::send(app, CC_ROTATE, v); run(1); }
-    run(40);
-    check(near(p_lock_smoothed[ROTATE], 0), "after letting go, the loop plays on");
+    // 30 frames of nothing, 47 of sweep, 23 of holding still: a loop of 100.
+    sweep(CC_ROTATE, 64, 111);
+    const vector<float> held = run(23);
+    check(near(held[5], norm(110)) && near(held.back(), norm(110)), "a knob stays where it is left");
+    const vector<float> played = all;
+    Script::send(app, RECORD, 0);
+    const vector<float> first = run(100), second = run(100), third = run(100);
+    bool same = played.size() == 100;
+    for (int i = 5; i < 100; i++) same &= near(first[i], played[i]);     // 5 frames to glide back to the start
+    check(same, "stopping starts the loop from its beginning at once");
+    check(range(first) > .6 && second == third, "and repeats exactly what was recorded");
+    Script::send(app, RECORD, 0);
+    check(run(100) == second, "a second stop message changes nothing");
 
-    const vector<float> first = run(LOOP), second = run(LOOP), third = run(LOOP);
-    check(range(first) > .6, "the movement plays back");
-    check(first == second && second == third, "and repeats unchanged");
-
-    // Overdub another knob over the running loop.
-    for (int v = 95; v >= 70; v--) { Script::send(app, CC_X, v); run(1); }
-    run(LOOP);
-    check(range(run(LOOP)) == range(first), "recording a second knob keeps the first");
+    sweep(CC_X, 95, 70);
+    run(75);
+    check(range(run(100)) == range(second), "moving another knob leaves it playing");
+    sweep(CC_ROTATE, 80, 100);
+    run(20);
+    check(range(run(100)) == 0 && near(p_lock_smoothed[ROTATE], norm(99)), "moving its own knob takes over");
 
     // More messages in one frame than the old queue could hold.
     for (int v = 64; v <= 100; v++) for (int cc : {17, 18, 19, 20}) Script::send(app, cc, v);
-    run(1);
-    bool all = true;
-    for (int i = 1; i <= 4; i++) all &= near(*max_element(p_lock[i], p_lock[i] + LOOP), (100 - 63.5) / 63.5);
-    check(all, "four knobs moved in one frame all arrive");
+    run(10);
+    bool arrived = true;
+    for (int i = 1; i <= 4; i++) arrived &= near(p_lock_smoothed[i], norm(100));
+    check(arrived, "four knobs moved in one frame all arrive");
 
-    // Press record, move a knob, press record again.
-    run(LOOP);
-    const vector<float> recording = run(LOOP);
+    Script::send(app, RECORD, 127);
+    sweep(CC_ROTATE, 99, 64);
+    run(LONGEST - 35);
+    const vector<float> longest = run(LONGEST);
+    check(range(longest) > .5 && run(LONGEST) == longest, "a full recording starts looping by itself");
     Script::send(app, RECORD, 0);
-    check(run(LOOP) == recording && run(LOOP) == recording, "stopping the recording keeps it playing");
-    const float xRange = *max_element(p_lock[X], p_lock[X] + LOOP) - *min_element(p_lock[X], p_lock[X] + LOOP);
-    for (int v = 80; v <= 100; v++) { Script::send(app, CC_ROTATE, v); run(1); }
-    run(20);
-    check(range(run(LOOP)) == 0 && near(p_lock_smoothed[ROTATE], (100 - 63.5) / 63.5), "then moving its knob takes over again");
-    check(xRange > .1 && *max_element(p_lock[X], p_lock[X] + LOOP) - *min_element(p_lock[X], p_lock[X] + LOOP) == xRange, "and leaves the other motion playing");
+    check(run(LONGEST) == longest, "and the stop button does not cut it");
 
-    Script::send(app, 59, 127);
+    Script::send(app, RECORD, 127);
+    sweep(CC_ROTATE, 64, 90);
+    Script::send(app, RECORD, 0);
+    Script::send(app, RESET, 127);
     run(30);
-    bool zero = true;
-    for (auto& knob : p_lock) for (float v : knob) zero &= v == 0;
-    check(zero, "reset clears the loop, even right after a knob moved");
+    check(range(run(60)) == 0 && p_lock_smoothed[ROTATE] == 0, "reset clears the loop, even right after a knob moved");
+    Script::send(app, RESET, 0);
     return failures;
 }
 

@@ -199,7 +199,8 @@ void incIndex()  // call this every frame to calc the offset eeettt
 
 //p_lock biz
 //maximum total size of the plock array
-const int p_lock_size=240;
+//the longest recording, in frames. 900 is 30 seconds
+const int p_lock_size=900;
 
 bool p_lock_switch=0;
 
@@ -225,14 +226,11 @@ float p_lock_smoothed[p_lock_number];
 //turn on and off writing to the array
 bool p_lock_0_switch=1;
 
-//how many more frames each knob keeps recording its last value, and that value
-//15 frames is half a second
-const int p_lock_hold_length=15;
-int p_lock_hold[p_lock_number];
-float p_lock_held[p_lock_number];
-
 //global counter for all the locks
 int p_lock_increment=0;
+
+//how many frames play before the loop starts over
+int p_lock_length=p_lock_size;
 
 float my_normalize=0;
 
@@ -343,7 +341,6 @@ void ofApp::update() {
     inputUpdate();
     profiler.mark("camera");
     midibiz();
-    p_lockHold();
     p_lockUpdate();
     
     if(fft.getLowVal()>my_normalize){
@@ -482,7 +479,11 @@ void ofApp::draw() {
     //p_lock biz
     //the loop always plays. p_lock_switch only decides if knobs are recorded into it
     p_lock_increment++;
-    p_lock_increment=p_lock_increment%p_lock_size;
+    if(p_lock_increment>=p_lock_length){
+        //a recording that fills all the space starts looping by itself
+        p_lock_switch=0;
+        p_lock_increment=0;
+    }
     
     //ofDrawBitmapString("fps =" + ofToString(ofGetFrameRate())+"fft low =" + ofToString(fftLow)+"fft low_smoothed =" + ofToString(low_value_smoothed)+"fft mid =" + ofToString(fftLow)+"fft mid_smoothed =" + ofToString(mid_value_smoothed), 10, ofGetHeight() - 5 );
     /*ofDrawBitmapString("fft high =" + ofToString(fftHigh,2)+
@@ -732,32 +733,16 @@ void ofApp::knobMoved(int i,int position){
     if(p_lock_0_switch==1){
         vmidiActiveFloat[i]=0;
         follow(midiActiveFloat[i],p_lock[i][p_lock_increment]);
-        if(midiActiveFloat[i] && p_lock_switch==1){
-            //a knob only sends midi while it moves, so the motion recording needs
-            //the hold to tell a pause from letting go
-            p_lock_held[i]=value;
-            p_lock_hold[i]=p_lock_hold_length;
-        }
-        if(midiActiveFloat[i] && p_lock_switch==0){
-            //not recording, so the knob replaces whatever motion it had
-            p_lock_hold[i]=0;
-            for(int j=0;j<p_lock_size;j++){p_lock[i][j]=value;}
+        if(midiActiveFloat[i]){
+            //a knob only sends midi while it moves, so a recording keeps each value
+            //until the next one. when not recording, the knob replaces its motion
+            const int start=p_lock_switch==1 ? p_lock_increment : 0;
+            for(int j=start;j<p_lock_size;j++){p_lock[i][j]=value;}
         }
     }
     if(videoReactiveSwitch==1 && knob.video){
         midiActiveFloat[i]=0;
         follow(vmidiActiveFloat[i],*knob.video);
-    }
-}
-//------------------------------------------------------------
-//keep recording the last value of each knob until its hold runs out. after that
-//whatever the loop already holds plays on
-void ofApp::p_lockHold(){
-    for(int i=0;i<p_lock_number;i++){
-        if(p_lock_hold[i]>0){
-            p_lock_hold[i]--;
-            if(p_lock_switch==1){p_lock[i][p_lock_increment]=p_lock_held[i];}
-        }
     }
 }
 //------------------------------------------------------------
@@ -1050,13 +1035,19 @@ void ofApp::midibiz(){
                     if(message.value==127){
                         p_lock_switch=1;
                         for(int i=0;i<p_lock_number;i++){
+                            const float now=p_lock[i][p_lock_increment];
                             for(int j=0;j<p_lock_size;j++){
-                                p_lock[i][j]=p_lock[i][p_lock_increment];
+                                p_lock[i][j]=now;
                             }
                         }
+                        p_lock_increment=0;
+                        p_lock_length=p_lock_size;
                     }
-                    if(message.value==0){
+                    if(message.value==0 && p_lock_switch==1){
+                        //what was recorded so far is the loop, and it starts right away
                         p_lock_switch=0;
+                        p_lock_length=max(1,p_lock_increment);
+                        p_lock_increment=0;
                     }
                 }
                 if(message.control==32){
@@ -1339,7 +1330,6 @@ void ofApp::midibiz(){
                         midC1=midC2=midC3=midC4=midC5=midC6=midC7=midC8=midC9=midC10=midC11=midC12=midC13=midC14=midC15=midC16=0.0f;
                         highC1=highC2=highC3=highC4=highC5=highC6=highC7=highC8=highC9=highC10=highC11=highC12=highC13=highC14=highC15=highC16=0.0f;
                         for(int i=0;i<p_lock_number;i++){
-                            p_lock_hold[i]=0;
                             midiActiveFloat[i]=0;
                             vmidiActiveFloat[i]=0;
                             midiLowActiveFloat[i]=0;
