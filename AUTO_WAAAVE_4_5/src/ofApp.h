@@ -59,8 +59,11 @@ public:
     void p_lockClear();
     void p_lockUpdate();
     void knobMoved(int i,int position);
+<<<<<<< HEAD
     void bandButton(int band,int value);
     void p_lockHold();
+=======
+>>>>>>> perf-passes
 
     ProcessFFT fft;
     void fftAssignValues();

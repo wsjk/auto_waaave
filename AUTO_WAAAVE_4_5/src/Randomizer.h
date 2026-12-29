@@ -8,7 +8,7 @@
 // computed from their number, so the same number always gives the same one back.
 class Randomizer {
 public:
-    static const int loopLength = 240;      // frames, the same as the motion recording
+    static const int loopLength = 240;      // frames, 8 seconds
 
     float amount[16];                       // how far each knob strays. the sign does not matter
     float steps, glide, pattern;            // settings, all 0 to 1 like a knob
