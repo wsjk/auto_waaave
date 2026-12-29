@@ -37,6 +37,7 @@ build old "$OUT/legacy/src" "$OUT/legacy/src/ofApp.cpp"
 build new "$APP/src" "$APP/src/ofApp.cpp $APP/src/MixerShader.cpp"
 c++ -std=c++14 -O2 "$ROOT/tests/compare.cpp" -o "$OUT/compare"
 
+[ "$MODE" = bench ] || [ $# -gt 0 ] || "$OUT/new" "$APP/bin/data" recording
 [ $# -gt 0 ] || set -- $("$OUT/new" list)
 if [ "$MODE" = bench ]; then                      # one at a time, or timings lie
     for s in "$@"; do

@@ -10,6 +10,7 @@
  */
 #pragma once
 
+#include <mutex>
 #include "ofMain.h"
 #include "ofxMidi.h"
 //#include "ofxOMXVideoGrabber.h"
@@ -39,8 +40,8 @@ public:
 	void newMidiMessage(ofxMidiMessage& eventArgs);
 	void midiSetup();
 	ofxMidiIn midiIn;
-	std::vector<ofxMidiMessage> midiMessages;
-	std::size_t maxMessages = 10; //< max number of messages to keep track of
+	std::vector<ofxMidiMessage> midiMessages; //< arrived since the last frame
+	std::mutex midiMutex; //< guards midiMessages
 
 	MixerShader shader_mixer;
 	SharpenShader shaderSharpen;
@@ -57,6 +58,8 @@ public:
     
     void p_lockClear();
     void p_lockUpdate();
+    void p_lockTouched(int control);
+    void p_lockHold();
 
     ProcessFFT fft;
     void fftAssignValues();

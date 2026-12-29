@@ -1,6 +1,7 @@
 // Runs ofApp (whichever one it was compiled with) through scripted sessions.
 //   harness DATA_DIR dump SCENARIO OUT SHIFT   write every output frame as RGB
 //   harness DATA_DIR bench SCENARIO            time draw() and count its passes
+//   harness DATA_DIR recording                 check motion recording
 //   harness list
 //
 // SHIFT delays knob, key and audio input by that many frames. The legacy
@@ -139,9 +140,6 @@ static map<string, function<void(Script&)>> scenarios() {
         c.button(44); c.bipolar(123, 72); c.bipolar(18, 70); c.release(44);
         c.button(42); c.unipolar(23, 12); c.bipolar(20, 60); c.unipolar(127, 30); c.release(42);
     };
-    s["motion_record"] = [](Script& c) {
-        c.key(0, 'k', 50); c.unipolar(127, 30); c.button(55); c.bipolar(123, 90); c.bipolar(120, 80); c.bipolar(120, 30);
-    };
     s["clear"] = [](Script& c) { c.key(0, 'k', 60); c.key(0, 'a', 300); c.cc(40, 58, 127, true); };
     return s;
 }
@@ -158,6 +156,62 @@ static void step(ofApp& app, Script& s, int f, int shift) {
     app.update();
 }
 
+// ---- motion recording ------------------------------------------------------
+// Compared with what it should do, not with the original, which erased its own
+// recordings.
+extern float p_lock[17][240], p_lock_smoothed[17];
+
+static int testRecording(ofApp& app) {
+    enum { X = 8, ROTATE = 11, CC_X = 120, CC_ROTATE = 123, RECORD = 55, LOOP = 240 };
+    int failures = 0;
+    auto check = [&](bool ok, const char* what) { printf("%s recording: %s\n", ok ? "ok  " : "FAIL", what); failures += !ok; };
+    auto run = [&](int n) {
+        vector<float> rotate;
+        while (n--) { mock::frame++; app.update(); app.draw(); rotate.push_back(p_lock_smoothed[ROTATE]); }
+        return rotate;
+    };
+    auto near = [](float a, float b) { return fabs(a - b) < .02; };
+    auto range = [](const vector<float>& v) { return *max_element(v.begin(), v.end()) - *min_element(v.begin(), v.end()); };
+
+    for (int v = 64; v <= 95; v++) { Script::send(app, CC_X, v); run(1); }
+    run(20);
+    const float x = p_lock_smoothed[X];
+    Script::send(app, RECORD, 127);
+    bool steady = true;
+    for (int i = 0; i < 30; i++) { run(1); steady &= near(p_lock_smoothed[X], x); }
+    check(steady, "pressing record leaves the knobs alone");
+
+    for (int v = 64; v <= 110; v++) { Script::send(app, CC_ROTATE, v); run(1); }
+    const vector<float> pause = run(12);
+    check(near(pause.back(), (110 - 63.5) / 63.5), "a short pause holds the value");
+    for (int v = 110; v >= 80; v--) { Script::send(app, CC_ROTATE, v); run(1); }
+    run(40);
+    check(near(p_lock_smoothed[ROTATE], 0), "after letting go, the loop plays on");
+
+    const vector<float> first = run(LOOP), second = run(LOOP), third = run(LOOP);
+    check(range(first) > .6, "the movement plays back");
+    check(first == second && second == third, "and repeats unchanged");
+
+    // Overdub another knob over the running loop.
+    for (int v = 95; v >= 70; v--) { Script::send(app, CC_X, v); run(1); }
+    run(LOOP);
+    check(range(run(LOOP)) == range(first), "recording a second knob keeps the first");
+
+    // More messages in one frame than the old queue could hold.
+    for (int v = 64; v <= 100; v++) for (int cc : {17, 18, 19, 20}) Script::send(app, cc, v);
+    run(1);
+    bool all = true;
+    for (int i = 1; i <= 4; i++) all &= near(*max_element(p_lock[i], p_lock[i] + LOOP), (100 - 63.5) / 63.5);
+    check(all, "four knobs moved in one frame all arrive");
+
+    Script::send(app, 59, 127);
+    run(30);
+    bool zero = true;
+    for (auto& knob : p_lock) for (float v : knob) zero &= v == 0;
+    check(zero, "reset clears the loop, even right after a knob moved");
+    return failures;
+}
+
 static const int FRAMES = 150;
 
 int main(int argc, char** argv) {
@@ -171,6 +225,12 @@ int main(int argc, char** argv) {
     const string mode = argv[2];
     makeContext();
     mock::initGL();
+
+    if (mode == "recording") {
+        ofApp app;
+        app.setup();
+        return testRecording(app) ? 1 : 0;
+    }
 
     if (mode == "dump") {
         Script s;

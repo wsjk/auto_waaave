@@ -224,6 +224,12 @@ float p_lock_smoothed[p_lock_number];
 //turn on and off writing to the array
 bool p_lock_0_switch=1;
 
+//how many more frames each knob keeps recording its last value, and that value
+//15 frames is half a second
+const int p_lock_hold_length=15;
+int p_lock_hold[p_lock_number];
+float p_lock_held[p_lock_number];
+
 //global counter for all the locks
 int p_lock_increment=0;
 
@@ -336,6 +342,7 @@ void ofApp::update() {
     inputUpdate();
     profiler.mark("camera");
     midibiz();
+    p_lockHold();
     p_lockUpdate();
     
     if(fft.getLowVal()>my_normalize){
@@ -633,11 +640,33 @@ void ofApp::parametersAssign(){
 }	
 //--------------------------------------------------------------
 void ofApp::newMidiMessage(ofxMidiMessage& msg) {
-    // add the latest message to the message queue
+    // this runs on the midi thread. midibiz takes the messages out once per frame
+    std::lock_guard<std::mutex> lock(midiMutex);
     midiMessages.push_back(msg);
-    // remove any old messages if we have too many
-    while(midiMessages.size() > 2) {
-        midiMessages.erase(midiMessages.begin());
+}
+//------------------------------------------------------------
+//a knob only sends midi while it moves. call this after each message, so that
+//the motion recording can tell a pause from letting go
+void ofApp::p_lockTouched(int control){
+    int i;
+    if(control>=16 && control<=23){i=control-16;}
+    else if(control>=120 && control<=127){i=control-112;}
+    else{return;}
+    //only when the knob just wrote to p_lock, not to an audio or video mapping
+    if(audioReactiveControlSwitch==0 && p_lock_0_switch==1 && midiActiveFloat[i]){
+        p_lock_held[i]=p_lock[i][p_lock_increment];
+        p_lock_hold[i]=p_lock_hold_length;
+    }
+}
+//------------------------------------------------------------
+//keep recording the last value of each knob until its hold runs out. after that
+//whatever the loop already holds plays on
+void ofApp::p_lockHold(){
+    for(int i=0;i<p_lock_number;i++){
+        if(p_lock_hold[i]>0){
+            p_lock_hold[i]--;
+            if(p_lock_switch==1){p_lock[i][p_lock_increment]=p_lock_held[i];}
+        }
     }
 }
 //------------------------------------------------------------
@@ -860,9 +889,16 @@ void ofApp::midibiz(){
     //bool cc_aspect_switch=0;
     //int cc_aspect_int=0;
     
-    for(unsigned int i = 0; i < midiMessages.size(); ++i) {
+    //take all new messages, so each one is applied once and none are lost
+    std::vector<ofxMidiMessage> newMessages;
+    {
+        std::lock_guard<std::mutex> lock(midiMutex);
+        newMessages.swap(midiMessages);
+    }
+    
+    for(unsigned int i = 0; i < newMessages.size(); ++i) {
         
-        ofxMidiMessage &message = midiMessages[i];
+        ofxMidiMessage &message = newMessages[i];
         
         if(message.status < MIDI_SYSEX) {
             //text << "chan: " << message.channel;
@@ -925,7 +961,6 @@ void ofApp::midibiz(){
                     if(message.value==127){
                         p_lock_switch=1;
                         for(int i=0;i<p_lock_number;i++){
-                            p_lock_smoothed[i]=0;
                             for(int j=0;j<p_lock_size;j++){
                                 p_lock[i][j]=p_lock[i][p_lock_increment];
                             }
@@ -2470,6 +2505,7 @@ void ofApp::midibiz(){
                         midC1=midC2=midC3=midC4=midC5=midC6=midC7=midC8=midC9=midC10=midC11=midC12=midC13=midC14=midC15=midC16=0.0f;
                         highC1=highC2=highC3=highC4=highC5=highC6=highC7=highC8=highC9=highC10=highC11=highC12=highC13=highC14=highC15=highC16=0.0f;
                         for(int i=0;i<p_lock_number;i++){
+                            p_lock_hold[i]=0;
                             midiActiveFloat[i]=0;
                             vmidiActiveFloat[i]=0;
                             midiLowActiveFloat[i]=0;
@@ -2493,6 +2529,7 @@ void ofApp::midibiz(){
                 if(message.control!=58){
                     clear_switch=0;
                 }
+                p_lockTouched(message.control);
             }
         }
     }

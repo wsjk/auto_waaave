@@ -18,6 +18,9 @@ The original drew each frame with the previous frame's knob and audio values.
 The current code uses the current ones, so the script reaches it one frame later
 (`SHIFT=1`) to make the two line up.
 
+Motion recording is the exception. The original erased its own recordings, so a
+full run checks the recorder against what it should do instead.
+
 ## Does it compile for the Pi? (laptop, Docker)
 
     docker build -t aw-arm tests/arm
