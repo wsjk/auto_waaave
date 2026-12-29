@@ -58,7 +58,7 @@ public:
     
     void p_lockClear();
     void p_lockUpdate();
-    void p_lockTouched(int control);
+    void knobMoved(int i,int position);
     void p_lockHold();
 
     ProcessFFT fft;

@@ -18,8 +18,10 @@ The original drew each frame with the previous frame's knob and audio values.
 The current code uses the current ones, so the script reaches it one frame later
 (`SHIFT=1`) to make the two line up.
 
-Motion recording is the exception. The original erased its own recordings, so a
-full run checks the recorder against what it should do instead.
+Some control behavior differs from the original on purpose: motion recording,
+how knobs catch stored values, smoothing and the center position. A full run
+checks those against what they should do instead. For the pictures, `run.sh`
+gives its copy of the original the new smoothing and center.
 
 ## Does it compile for the Pi? (laptop, Docker)
 

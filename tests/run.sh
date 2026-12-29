@@ -28,16 +28,24 @@ for f in shader_mixer.vert shader_mixer.frag shaderSharpen.vert shaderSharpen.fr
     git -C "$ROOT" show "$LEGACY_REF:AUTO_WAAAVE_4_5/bin/data/shadersES2/$f" > "$OUT/legacy/data/shadersES2/$f"
 done
 
+# These controls feel different on purpose, so give the original the same rules:
+# less smoothing, no dead spot around zero, and a center that is exactly zero.
+sed -e 's/float p_lock_smooth=.5;/float p_lock_smooth=.25;\
+int centered(int v){return v==63 || v==64 ? 0 : 1;}/' \
+    -e 's/if(abs(p_lock_smoothed\[i\])<.05){p_lock_smoothed\[i\]=0;}/{float t=p_lock[i][p_lock_increment]; if(abs(p_lock_smoothed[i]-t)<.001){p_lock_smoothed[i]=t;}}/' \
+    -e 's/(message.value-MIDI_MAGIC)/centered(message.value)*(message.value-MIDI_MAGIC)/g' \
+    "$OUT/legacy/src/ofApp.cpp" > "$OUT/legacy/src/ofApp_same_feel.cpp"
+
 build() { # name, source dir, sources
     # shellcheck disable=SC2086
     c++ -std=c++14 -O2 -w $GL -I"$ROOT/tests/mock_of" -I"$2" "$ROOT/tests/harness.cpp" \
         "$ROOT/tests/mock_of/mock_of.cpp" $3 $LIBS -o "$OUT/$1"
 }
-build old "$OUT/legacy/src" "$OUT/legacy/src/ofApp.cpp"
+build old "$OUT/legacy/src" "$OUT/legacy/src/ofApp_same_feel.cpp"
 build new "$APP/src" "$APP/src/ofApp.cpp $APP/src/MixerShader.cpp"
 c++ -std=c++14 -O2 "$ROOT/tests/compare.cpp" -o "$OUT/compare"
 
-[ "$MODE" = bench ] || [ $# -gt 0 ] || "$OUT/new" "$APP/bin/data" recording
+[ "$MODE" = bench ] || [ $# -gt 0 ] || "$OUT/new" "$APP/bin/data" controls
 [ $# -gt 0 ] || set -- $("$OUT/new" list)
 if [ "$MODE" = bench ]; then                      # one at a time, or timings lie
     for s in "$@"; do

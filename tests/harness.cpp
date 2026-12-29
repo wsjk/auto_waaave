@@ -1,7 +1,7 @@
 // Runs ofApp (whichever one it was compiled with) through scripted sessions.
 //   harness DATA_DIR dump SCENARIO OUT SHIFT   write every output frame as RGB
 //   harness DATA_DIR bench SCENARIO            time draw() and count its passes
-//   harness DATA_DIR recording                 check motion recording
+//   harness DATA_DIR controls                  check knobs and motion recording
 //   harness list
 //
 // SHIFT delays knob, key and audio input by that many frames. The legacy
@@ -212,6 +212,78 @@ static int testRecording(ofApp& app) {
     return failures;
 }
 
+// ---- knob feel -------------------------------------------------------------
+extern float lowC15;
+
+static int testKnobs(ofApp& app) {
+    enum { X = 8, CC_X = 120, CC_LFO = 126, RECORD = 55, RESET = 59, LOW_BAND = 43, X_LARGEST = 64 };
+    int failures = 0;
+    auto check = [&](bool ok, const char* what) { printf("%s knobs: %s\n", ok ? "ok  " : "FAIL", what); failures += !ok; };
+    auto send = [&](int cc, int v) { Script::send(app, cc, v); mock::frame++; app.update(); app.draw(); };
+    auto idle = [&](int n) { while (n--) { mock::frame++; app.update(); app.draw(); } };
+    auto reset = [&] { send(RECORD, 0); send(RESET, 127); send(RESET, 0); idle(10); };
+    auto x = [&] { return p_lock_smoothed[X]; };
+    auto norm = [](int v) { return (v - 63.5f) / 63.5f; };
+    auto near = [](float a, float b) { return fabs(a - b) < .01; };
+
+    bool caught = true;
+    for (int start = 0; start < 12; start++) {
+        reset();
+        int v = start;
+        for (; v <= 115; v += 12) send(CC_X, v);
+        idle(10);
+        caught &= near(x(), norm(v - 12));
+    }
+    check(caught, "a fast turn catches wherever it starts");
+
+    reset();
+    send(CC_X, 110);
+    send(CC_X, 118);
+    idle(10);
+    check(x() == 0, "a knob that has not passed the stored value changes nothing");
+
+    reset();
+    send(X_LARGEST, 127);
+    for (int v = 64; v <= 100; v++) send(CC_X, v);
+    idle(10);
+    check(near(x(), 10 * norm(100)), "the largest range reaches its full value");
+    send(LOW_BAND, 127);
+    send(CC_X, 100);
+    send(LOW_BAND, 0);
+    for (int v = 100; v >= 80; v--) send(CC_X, v);
+    idle(10);
+    check(near(x(), 10 * norm(80)), "and still works after visiting a band mapping");
+    send(LOW_BAND, 127);
+    send(CC_X, 80);
+    send(LOW_BAND, 0);
+    send(X_LARGEST, 0);
+    for (int v = 80; v <= 127; v++) send(CC_X, v);
+    for (int v = 127; v >= 90; v--) send(CC_X, v);
+    idle(10);
+    check(near(x(), norm(90)), "and after going back to the small range");
+
+    reset();
+    for (int v = 64; v <= 66; v++) send(CC_X, v);
+    idle(10);
+    check(near(x(), norm(66)), "small moves next to the center count");
+    send(CC_X, 64);
+    idle(10);
+    check(x() == 0, "the center is exactly 0");
+
+    reset();
+    send(CC_X, 64);
+    send(CC_X, 127);
+    idle(1);
+    check(x() > .9, "a move is nearly complete after two frames");
+
+    reset();
+    send(LOW_BAND, 127);
+    for (int v = 64; v <= 90; v++) send(CC_LFO, v);
+    send(LOW_BAND, 0);
+    check(near(lowC15, norm(90)), "hue lfo can be mapped to audio");
+    return failures;
+}
+
 static const int FRAMES = 150;
 
 int main(int argc, char** argv) {
@@ -226,10 +298,10 @@ int main(int argc, char** argv) {
     makeContext();
     mock::initGL();
 
-    if (mode == "recording") {
+    if (mode == "controls") {
         ofApp app;
         app.setup();
-        return testRecording(app) ? 1 : 0;
+        return testRecording(app) + testKnobs(app) ? 1 : 0;
     }
 
     if (mode == "dump") {
