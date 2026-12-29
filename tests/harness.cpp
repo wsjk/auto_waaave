@@ -1,7 +1,7 @@
 // Runs ofApp (whichever one it was compiled with) through scripted sessions.
 //   harness DATA_DIR dump SCENARIO OUT SHIFT   write every output frame as RGB
 //   harness DATA_DIR bench SCENARIO            time draw() and count its passes
-//   harness DATA_DIR controls                  check knobs and motion recording
+//   harness DATA_DIR controls                  check knobs, recording and randomizer
 //   harness list
 //
 // SHIFT delays knob, key and audio input by that many frames. The legacy
@@ -305,6 +305,90 @@ static int testKnobs(ofApp& app) {
     return failures;
 }
 
+// ---- randomizer ------------------------------------------------------------
+#if __has_include("Randomizer.h")
+#include "Randomizer.h"
+extern float knobOutput[17];
+extern int audioReactiveControlSwitch;
+
+static int testRandomizer(ofApp& app) {
+    enum { LOW = 43, MID = 44, HIGH = 42, RESET = 59, LOOP = Randomizer::loopLength,
+           ROTATE = 11, CC_ROTATE = 123, X = 8, CC_X = 120, DELAY = 15, CC_DELAY = 127,
+           CC_STEPS = 16, CC_GLIDE = 17, CC_HUE = 18, CC_PATTERN = 23 };
+    int failures = 0;
+    auto check = [&](bool ok, const char* what) { printf("%s random: %s\n", ok ? "ok  " : "FAIL", what); failures += !ok; };
+    auto next = [&] { mock::frame++; app.update(); app.draw(); };
+    auto send = [&](int cc, int v) { Script::send(app, cc, v); next(); };
+    auto sweep = [&](int cc, int from, int to) { for (int v = from; v != to; v += to > from ? 1 : -1) send(cc, v); send(cc, to); };
+    auto layer = [&](bool low, bool mid, bool high) { send(LOW, low * 127); send(MID, mid * 127); send(HIGH, high * 127); };
+    auto reset = [&] { layer(0, 0, 0); send(RESET, 127); send(RESET, 0); for (int i = 0; i < 10; i++) next(); };
+    auto loop = [&](int knob) { vector<float> v; for (int i = 0; i < LOOP; i++) { next(); v.push_back(knobOutput[knob]); } return v; };
+    auto changes = [](const vector<float>& v) { int n = 0; for (size_t i = 0; i < v.size(); i++) n += v[i] != v[(i + 1) % v.size()]; return n; };
+    auto low = [](const vector<float>& v) { return *min_element(v.begin(), v.end()); };
+    auto high = [](const vector<float>& v) { return *max_element(v.begin(), v.end()); };
+
+    reset();
+    check(high(loop(ROTATE)) == 0, "off until asked for");
+
+    layer(1, 1, 0);
+    sweep(CC_ROTATE, 64, 95);                      // reach of about .5
+    layer(0, 0, 0);
+    const vector<float> first = loop(ROTATE);
+    check(changes(first) == 16, "low+mid and a knob give 16 steps per loop");
+    check(low(first) >= -.51 && high(first) <= .51 && high(first) - low(first) > .5, "within the chosen reach");
+    check(first == loop(ROTATE), "the pattern repeats");
+    check(high(loop(X)) == 0, "other knobs are left alone");
+
+    sweep(CC_ROTATE, 95, 64);
+    sweep(CC_ROTATE, 64, 110);
+    for (int i = 0; i < 10; i++) next();
+    const vector<float> moved = loop(ROTATE);
+    check(low(moved) > .2 && high(moved) <= 1, "steps follow the knob and stay in its range");
+
+    layer(0, 1, 1);
+    sweep(CC_STEPS, 64, 127);
+    check(changes(loop(ROTATE)) == 32, "mid+high: first knob sets the steps");
+    sweep(CC_STEPS, 127, 0);
+    check(changes(loop(ROTATE)) == 4, "down to 4");
+    const vector<float> original = loop(ROTATE);
+    auto sorted = [](vector<float> v) { sort(v.begin(), v.end()); return v; };
+    sweep(CC_HUE, 0, 127);
+    check(sorted(loop(ROTATE)) == sorted(original), "the hue knob is not a setting");
+    sweep(CC_PATTERN, 1, 5);
+    const vector<float> other = loop(ROTATE);
+    sweep(CC_PATTERN, 5, 0);
+    check(changes(loop(ROTATE)) == 0 && knobOutput[ROTATE] == p_lock_smoothed[ROTATE], "all the way left is off");
+    sweep(CC_PATTERN, 0, 1);
+    check(other != original && low(other) != low(original), "sharpen knob picks another pattern");
+    check(sorted(loop(ROTATE)) == sorted(original), "and can go back to the first");
+    sweep(CC_GLIDE, 0, 127);
+    const vector<float> glide = loop(ROTATE);
+    float jump = 0;
+    for (int i = 1; i < LOOP; i++) jump = max(jump, fabs(glide[i] - glide[i - 1]));
+    check(changes(glide) > 200 && jump < .05, "second knob slides instead of jumping");
+
+    reset();
+    check(high(loop(ROTATE)) == 0 && low(loop(ROTATE)) == 0, "reset turns it off");
+    layer(1, 1, 0);
+    sweep(CC_DELAY, 0, 127);
+    layer(0, 0, 0);
+    const vector<float> delay = loop(DELAY);
+    check(low(delay) >= 0 && high(delay) <= 1 && changes(delay) == 16, "a knob at its end still moves, inside its range");
+    layer(1, 1, 0);
+    sweep(CC_DELAY, 127, 0);
+    layer(0, 0, 0);
+    check(high(loop(DELAY)) == 0, "turning a knob back to zero stops it");
+
+    layer(1, 1, 0);
+    send(LOW, 0);
+    check(audioReactiveControlSwitch == 2, "letting go of one of two buttons leaves the other band");
+    reset();
+    return failures;
+}
+#else
+static int testRandomizer(ofApp&) { return 0; }    // the original has none
+#endif
+
 static const int FRAMES = 150;
 
 int main(int argc, char** argv) {
@@ -322,7 +406,7 @@ int main(int argc, char** argv) {
     if (mode == "controls") {
         ofApp app;
         app.setup();
-        return testRecording(app) + testKnobs(app) ? 1 : 0;
+        return testRecording(app) + testKnobs(app) + testRandomizer(app) ? 1 : 0;
     }
 
     if (mode == "dump") {

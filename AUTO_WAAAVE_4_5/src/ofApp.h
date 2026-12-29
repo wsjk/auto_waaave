@@ -59,6 +59,7 @@ public:
     void p_lockClear();
     void p_lockUpdate();
     void knobMoved(int i,int position);
+    void bandButton(int band,int value);
 
     ProcessFFT fft;
     void fftAssignValues();

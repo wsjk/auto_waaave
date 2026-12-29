@@ -19,7 +19,7 @@ The current code uses the current ones, so the script reaches it one frame later
 (`SHIFT=1`) to make the two line up.
 
 Some control behavior differs from the original on purpose: motion recording,
-how knobs catch stored values, smoothing and the center position. A full run
+how knobs catch stored values, smoothing, the center position and the randomizer. A full run
 checks those against what they should do instead. For the pictures, `run.sh`
 gives its copy of the original the new smoothing and center.
 
