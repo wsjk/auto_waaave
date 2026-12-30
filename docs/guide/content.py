@@ -158,7 +158,7 @@ PAGES = [
 
     # ---- part 2 -------------------------------------------------------------
     {"part": "2", "title": "Make pictures", "intro": "Move it, colour it, fold it. Then try the recipe cards.",
-     "will": ["Zoom, spin and slide", "Paint with rainbows", "Go back in time", "Use mirrors and magic walls", "Cook six picture recipes"]},
+     "will": ["Zoom, spin and slide", "Paint with rainbows", "Blend, smear and make zebra stripes", "Go back in time", "Use mirrors and magic walls", "Cook six picture recipes"]},
 
     {"part": "2", "title": "Move it", "blocks": [
         ("p", "Start with a trail ({K1} at 10 o'clock). Then move **one** slider a tiny bit away from the middle."),
@@ -190,8 +190,41 @@ PAGES = [
         ]),
         ("pictures", [("rainbow", "{F6}"), ("gold", "{F6} and {F5}"), ("neon", "{F6} and {K8}")]),
         ("tip", "SLIDER 5 IS BACKWARDS", "It is strongest with **no** lights on. S, M and R make it gentler."),
-        ("p", "**Opposites:** {SET}, {MARKL} and {MARKR} flip brightness, colour strength and colour. Each also does a **second job**. See the cheat sheet."),
+        ("p", "**Opposites:** {SET}, {MARKL} and {MARKR} flip brightness, colour strength and colour. Each also does a **second job**. See **Buttons with two jobs**."),
         ("mission", "Painter", ["Find a setting that looks like fire."]),
+    ]},
+
+    {"part": "2", "title": "Blend", "blocks": [
+        ("p", "{K1} only paints in dark places. {K2} blends the old picture into the **whole** picture, bright parts too. Start fresh and try it on its own first."),
+        ("controller", {"marks": [(1, "K2", "TURN")], "at": {"K2": 92}}, "Knob 2 at 2 o'clock"),
+        ("steps", [
+            ("TURN", "{K2} through the middle to wake it up."),
+            ("TURN", "Slowly right, to 2 o'clock. You turn see-through, with soft trails."),
+            ("TURN", "Now left, to 10 o'clock. The old picture is **taken away** and you get flickering stripes."),
+        ]),
+        ("pictures", [("mixblend", "{K2} 2 o'clock"), ("mixstripes", "{K2} 10 o'clock")]),
+        ("tip", "THE BEST SPOT", "Between 1 and 2 o'clock. Add a little {F3} or {F6} and the blend drifts and changes colour."),
+        ("oops", "FLASHING, OR ALL BLACK?", "{K2} and {K6} can **flash fast** when they are left of the middle. Warn people first. If the picture goes black, {K2} is too far right. Turn it back to 2 o'clock or less."),
+        ("mission", "Ghost", ["Be so see-through that you can only just be seen."]),
+    ]},
+
+    {"part": "2", "title": "Smear", "blocks": [
+        ("p", "{K6} blurs things that move, like a long photo. It always uses the picture from just before, so {F8} and the other sliders don't move it."),
+        ("cards", [
+            ("{K6}", "Right: a soft blur. Left: stripes and flicker."),
+            ("{K7}", "Makes the smear brighter and more colourful. It does nothing until {K6} is on."),
+        ]),
+        ("h", "Mix it with a rainbow"),
+        ("controller", {"marks": [(1, "K1", "TURN"), (2, "F3", "SLIDE"), (3, "F6", "SLIDE"), (4, "K7", "TURN"), (5, "K6", "TURN")], "at": {"K1": 35, "F3": 30, "F6": 78, "K7": 64, "K6": 92}}, "A rainbow with smear"),
+        ("steps", [
+            ("TURN", "{K1} to 10 o'clock."),
+            ("SLIDE", "{F3} to a quarter of the way up."),
+            ("SLIDE", "{F6} a little above the middle."),
+            ("TURN", "{K7} to 12 o'clock."),
+            ("TURN", "{K6} to 2 o'clock, then to 9 o'clock."),
+        ]),
+        ("pictures", [("smearlong", "just {K6}"), ("smearboost", "{K6} and {K7}"), ("smearcloud", "melted rainbow"), ("smearzebra", "zebra")]),
+        ("mission", "Smearer", ["Find a zebra pattern you like."]),
     ]},
 
     {"part": "2", "title": "Time travel", "blocks": [
@@ -219,6 +252,23 @@ PAGES = [
         ("tip", "THEY'RE NOT PLAY AND RECORD", "The ▶ and ● buttons are mirrors here. To record your moves, use {M8}. That's in Part 4."),
         ("oops", "THE EDGE MIRRORS DO NOTHING?", "The magic door wins if both are on. Turn {WRAP} off. You also need the picture to reach the edge, so zoom or slide it."),
         ("mission", "Architect", ["Build a kaleidoscope with both folds and {F4}.", "Send your trail out one side and back in the other."]),
+    ]},
+
+    {"part": "2", "title": "Buttons with two jobs", "blocks": [
+        ("p", "The three MARKER buttons each do **two things at once**. You can't have one without the other."),
+        ("controller", {"marks": [("A", "SET", "TAP"), ("B", "MARKL", "TAP"), ("C", "MARKR", "TAP")]}, "The three MARKER buttons"),
+        ("table", ["Button", "Job 1: flips the old picture", "Job 2"], [
+            ["A {SET}", "dark becomes bright", "{K1} paints in **bright** places, not dark ones. Turning it right paints **less**"],
+            ["B {MARKL}", "strong colours become pale", "the edges of the picture become mirrors"],
+            ["C {MARKR}", "colours run backwards", "for **widescreen** cameras: fixes people who look too thin. With other cameras they look too wide"],
+        ]),
+        ("pictures", [("brightkey", "{SET}: the pattern is inside the bright things"), ("edges", "{MARKL}: mirrors fill the corners"), ("crop", "{MARKR}: wider, right side cut off")]),
+        ("h", "Try them"),
+        ("steps", [
+            ("TAP", "{SET} on, {K1} to 12 o'clock, {F3} a quarter of the way up, {F6} just above the middle. Bright things turn into windows."),
+            ("TAP", "{SET} off. {MARKL} on, {R4} on, {K1} to 10 o'clock and {F4} a little above the middle."),
+        ]),
+        ("mission", "Double agent", ["Fill just your T-shirt with a pattern.", "Use {MARKL} to fill the whole screen, right into the corners."]),
     ]},
 
     recipe("Recipe: Comet", "Bright things get a glowing tail that fades away. Simple and beautiful.", "comet",
@@ -358,9 +408,10 @@ PAGES = [
             ["I only see my camera", "Turn {K1} up. The old picture needs dark places to show."],
             ["The picture is frozen or one colour", "Turn {K1} left, then tap {CLEAR}."],
             ["Everything is too bright", "Turn {K5} left. Check {K8} is off."],
-            ["Everything is black", "Check the camera. If {SET} is lit, turn it off. Turn {K2} to the middle."],
+            ["Everything is black", "Check the camera. Turn {K2} to the middle, because it goes black when it is far right. If {SET} is lit, turn it off."],
+            ["It flickers", "Turn {K2} and {K6} to the middle or a little to the right."],
             ["It moves by itself", "That's a loop, the robot or the music. {RESET} stops all three."],
-            ["It doesn't hear my music", "Turn the music up. Check you set a push with {LOW}, {MID} or {HIGH}. Then ask a grown-up to check the sound cable."],
+            ["It doesn't hear my music", "Turn the music up. Check you set a push with {LOW}, {MID} or {HIGH}. Then ask a grown-up to check the sound cable. Did someone press `)` on a keyboard? Restart auto waaave."],
             ["{CLEAR} won't clear", "Move any knob first, then tap until its light goes on."],
             ["Trails are chunky or jumpy", "Look at the lights next to sliders 1 to 4. R is very strong."],
             ["Sliders are super strong with no lights on", "Ghost mode ({R8}) was used. Restart auto waaave."],
@@ -378,6 +429,10 @@ PAGES = [
             ["What is saved", "Nothing. Loops and settings are gone after a restart."],
             ["Known quirks", "The {MID} push on {F1} follows low sounds, not middle ones. Ghost mode's stronger ranges last until a restart. Three marker buttons each do two jobs."],
         ]),
+        ("p", "auto_waaave was made by [Andrei Jay](https://andreijaycreativecoding.com/AUTO-WAAAVE-MANUAL). The looper that starts right away and the randomizer are new in this version."),
+    ]},
+
+    {"part": "help", "title": "Keyboard and code settings", "blocks": [
         ("h", "With a keyboard"),
         ("p", "Keys add to what the knobs do. Hold them down, because each press is a tiny step. `!` resets the keyboard changes (not `;` and `'`) and clears the picture."),
         ("table", ["Keys", "Change", "Keys", "Change"], [
@@ -392,7 +447,14 @@ PAGES = [
             ["`1`", "clear the picture", "`5` `6`", "fold top-bottom, left-right"],
             ["`2` `3` `4`", "flip brightness, colour, colour strength", "`7`", "magic door"],
         ]),
-        ("p", "auto_waaave was made by [Andrei Jay](https://andreijaycreativecoding.com/AUTO-WAAAVE-MANUAL). The looper that starts right away and the randomizer are new in this version."),
+        ("oops", "DON'T PRESS )", "It changes how loud the program thinks the sound is, and the music almost stops pushing the picture. Only a restart fixes it."),
+        ("h", "Settings in the code"),
+        ("p", "These need a change in `AUTO_WAAAVE_4_5/src` and then `make` on the Pi. Nobody has tried them on a Pi with this version, so keep a copy of the working one."),
+        ("table", ["Setting", "Where", "What it does"], [
+            ["Delay length", "`framebufferLength` in `ofApp.cpp`", "How many pictures are remembered, 30 for each second. More uses more memory, so lower the resolution first."],
+            ["Lower resolution", "`scaleswitch=0`, `width=320` **and** `height=240` in `ofApp.cpp`", "A blockier picture that leaves room for `framebufferLength=120`, a 4-second delay. Change all three, or the picture is squeezed into a corner. {MARKR} no longer crops."],
+            ["Output size", "`settings.setSize` in `main.cpp`", "The size sent to the screen, 720x480 now. It should match the Pi's HDMI mode. The picture itself is still made at 640x480, so bigger isn't sharper."],
+        ]),
     ]},
 
     {"part": "help", "title": "Cheat sheet: knobs", "blocks": [
@@ -427,6 +489,7 @@ PAGES = [
             ["{HIGH}", "knobs set the push from high sounds", "42"],
             ["{LOW} + {MID}", "knobs set how wild the **randomizer** is", "43 + 44"],
             ["{MID} + {HIGH}", "**randomizer** settings: {K1} speed, {K2} jump or slide, {K8} pattern, left is off", "44 + 42"],
+            ["{LOW} + {HIGH}", "nothing special: the last one you lit wins. The same goes for all three", "43 + 42"],
             ["{S8}", "knobs set the push from bright parts of the camera", "39"],
             ["{M8}", "**looper**: on records, off plays the loop", "55"],
             ["{R8}", "ghost mode (feedforward)", "71"],
