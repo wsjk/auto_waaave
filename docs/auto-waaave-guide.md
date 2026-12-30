@@ -194,11 +194,62 @@ These change the old picture's colours. They look best when the picture is movin
 >
 > It is strongest with **no** lights on. S, M and R make it gentler.
 
-**Opposites:** `MARKER SET`, `◀ MARKER` and `MARKER ▶` flip brightness, colour strength and colour. Each also does a **second job**. See the cheat sheet.
+**Opposites:** `MARKER SET`, `◀ MARKER` and `MARKER ▶` flip brightness, colour strength and colour. Each also does a **second job**. See **Buttons with two jobs**.
 
 **★ MISSION: Painter**
 
 - [ ] Find a setting that looks like fire.
+
+## Blend
+
+`KNOB 1 KEY` only paints in dark places. `KNOB 2 MIX` blends the old picture into the **whole** picture, bright parts too. Start fresh and try it on its own first.
+
+![Knob 2 at 2 o'clock](guide/img/controller-11-2.svg)
+
+1. **TURN** `KNOB 2 MIX` through the middle to wake it up.
+2. **TURN** Slowly right, to 2 o'clock. You turn see-through, with soft trails.
+3. **TURN** Now left, to 10 o'clock. The old picture is **taken away** and you get flickering stripes.
+
+| `KNOB 2 MIX` 2 o'clock | `KNOB 2 MIX` 10 o'clock |
+|---|---|
+| ![KNOB 2 MIX 2 o&#x27;clock](guide/img/mixblend.jpg) | ![KNOB 2 MIX 10 o&#x27;clock](guide/img/mixstripes.jpg) |
+
+> **★ THE BEST SPOT**
+>
+> Between 1 and 2 o'clock. Add a little `SLIDER 3 ZOOM` or `SLIDER 6 RAINBOW` and the blend drifts and changes colour.
+
+> **! FLASHING, OR ALL BLACK?**
+>
+> `KNOB 2 MIX` and `KNOB 6 SMEAR` can **flash fast** when they are left of the middle. Warn people first. If the picture goes black, `KNOB 2 MIX` is too far right. Turn it back to 2 o'clock or less.
+
+**★ MISSION: Ghost**
+
+- [ ] Be so see-through that you can only just be seen.
+
+## Smear
+
+`KNOB 6 SMEAR` blurs things that move, like a long photo. It always uses the picture from just before, so `SLIDER 8 DELAY` and the other sliders don't move it.
+
+- **`KNOB 6 SMEAR`:** Right: a soft blur. Left: stripes and flicker.
+- **`KNOB 7 SMEAR BOOST`:** Makes the smear brighter and more colourful. It does nothing until `KNOB 6 SMEAR` is on.
+
+### Mix it with a rainbow
+
+![A rainbow with smear](guide/img/controller-12-4.svg)
+
+1. **TURN** `KNOB 1 KEY` to 10 o'clock.
+2. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
+3. **SLIDE** `SLIDER 6 RAINBOW` a little above the middle.
+4. **TURN** `KNOB 7 SMEAR BOOST` to 12 o'clock.
+5. **TURN** `KNOB 6 SMEAR` to 2 o'clock, then to 9 o'clock.
+
+| just `KNOB 6 SMEAR` | `KNOB 6 SMEAR` and `KNOB 7 SMEAR BOOST` | melted rainbow | zebra |
+|---|---|---|---|
+| ![just KNOB 6 SMEAR](guide/img/smearlong.jpg) | ![KNOB 6 SMEAR and KNOB 7 SMEAR BOOST](guide/img/smearboost.jpg) | ![melted rainbow](guide/img/smearcloud.jpg) | ![zebra](guide/img/smearzebra.jpg) |
+
+**★ MISSION: Smearer**
+
+- [ ] Find a zebra pattern you like.
 
 ## Time travel
 
@@ -208,7 +259,7 @@ auto waaave remembers the last **2 seconds** of pictures. `SLIDER 8 DELAY` picks
 |---|---|---|
 | ![SLIDER 8 DELAY down: one long trail](guide/img/trails.jpg) | ![SLIDER 8 DELAY up: separate copies](guide/img/clones.jpg) | ![Ghost mode: one ghost](guide/img/ghostdelay.jpg) |
 
-![Knob 1, slider 8 and button R8](guide/img/controller-11-3.svg)
+![Knob 1, slider 8 and button R8](guide/img/controller-13-3.svg)
 
 1. **TURN** `KNOB 1 KEY` to 10 o'clock.
 2. **SLIDE** `SLIDER 8 DELAY` about two thirds up. Move, and see your copies follow you.
@@ -230,7 +281,7 @@ With `R8` lit, it remembers the **camera** and not the finished picture. You get
 
 What happens at the edge of the picture? You decide.
 
-![The mirror and wall buttons](guide/img/controller-12-2.svg)
+![The mirror and wall buttons](guide/img/controller-14-2.svg)
 
 1. **TAP** `▶ PLAY` folds the old picture left to right, like a butterfly.
 2. **TAP** `● REC` folds it top to bottom. Use both for a kaleidoscope.
@@ -254,6 +305,32 @@ What happens at the edge of the picture? You decide.
 - [ ] Build a kaleidoscope with both folds and `SLIDER 4 SPIN`.
 - [ ] Send your trail out one side and back in the other.
 
+## Buttons with two jobs
+
+The three MARKER buttons each do **two things at once**. You can't have one without the other.
+
+![The three MARKER buttons](guide/img/controller-15-2.svg)
+
+| Button | Job 1: flips the old picture | Job 2 |
+| --- | --- | --- |
+| A `MARKER SET` | dark becomes bright | `KNOB 1 KEY` paints in **bright** places, not dark ones. Turning it right paints **less** |
+| B `◀ MARKER` | strong colours become pale | the edges of the picture become mirrors |
+| C `MARKER ▶` | colours run backwards | for **widescreen** cameras: fixes people who look too thin. With other cameras they look too wide |
+
+| `MARKER SET`: the pattern is inside the bright things | `◀ MARKER`: mirrors fill the corners | `MARKER ▶`: wider, right side cut off |
+|---|---|---|
+| ![MARKER SET: the pattern is inside the bright things](guide/img/brightkey.jpg) | ![◀ MARKER: mirrors fill the corners](guide/img/edges.jpg) | ![MARKER ▶: wider, right side cut off](guide/img/crop.jpg) |
+
+### Try them
+
+1. **TAP** `MARKER SET` on, `KNOB 1 KEY` to 12 o'clock, `SLIDER 3 ZOOM` a quarter of the way up, `SLIDER 6 RAINBOW` just above the middle. Bright things turn into windows.
+2. **TAP** `MARKER SET` off. `◀ MARKER` on, `R4` on, `KNOB 1 KEY` to 10 o'clock and `SLIDER 4 SPIN` a little above the middle.
+
+**★ MISSION: Double agent**
+
+- [ ] Fill just your T-shirt with a pattern.
+- [ ] Use `◀ MARKER` to fill the whole screen, right into the corners.
+
 ## Recipe: Comet
 
 Bright things get a glowing tail that fades away. Simple and beautiful. Do **Start fresh** from Part 1 first.
@@ -262,7 +339,7 @@ Bright things get a glowing tail that fades away. Simple and beautiful. Do **Sta
 |---|---|
 | ![Before](guide/img/plain.jpg) | ![After](guide/img/comet.jpg) |
 
-![Controller settings for Recipe: Comet](guide/img/controller-13-3.svg)
+![Controller settings for Recipe: Comet](guide/img/controller-16-3.svg)
 
 1. **TURN** `KNOB 1 KEY` to 10 o'clock.
 2. **TURN** `KNOB 5 BRIGHT` to 9 o'clock.
@@ -284,7 +361,7 @@ Everything twists out from the middle, like water going down a plughole, backwar
 |---|---|
 | ![Before](guide/img/plain.jpg) | ![After](guide/img/swirl.jpg) |
 
-![Controller settings for Recipe: Big swirl](guide/img/controller-14-3.svg)
+![Controller settings for Recipe: Big swirl](guide/img/controller-17-3.svg)
 
 1. **TURN** `KNOB 1 KEY` to 10 o'clock.
 2. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
@@ -308,7 +385,7 @@ The big swirl, painted in every colour there is. This one is on the cover! Do **
 |---|---|
 | ![Before](guide/img/plain.jpg) | ![After](guide/img/rainbow.jpg) |
 
-![Controller settings for Recipe: Rainbow road](guide/img/controller-15-3.svg)
+![Controller settings for Recipe: Rainbow road](guide/img/controller-18-3.svg)
 
 1. **TURN** `KNOB 1 KEY` to 10 o'clock.
 2. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
@@ -332,7 +409,7 @@ Fold the picture both ways and it looks the same on every side. Do **Start fresh
 |---|---|
 | ![Before](guide/img/plain.jpg) | ![After](guide/img/butterfly.jpg) |
 
-![Controller settings for Recipe: Butterfly](guide/img/controller-16-3.svg)
+![Controller settings for Recipe: Butterfly](guide/img/controller-19-3.svg)
 
 1. **TURN** `KNOB 1 KEY` to 10 o'clock.
 2. **TAP** `▶ PLAY` on.
@@ -357,7 +434,7 @@ Each copy turns a big step, and they land in a ring like petals. Do **Start fres
 |---|---|
 | ![Before](guide/img/plain.jpg) | ![After](guide/img/spinM.jpg) |
 
-![Controller settings for Recipe: Flower](guide/img/controller-17-3.svg)
+![Controller settings for Recipe: Flower](guide/img/controller-20-3.svg)
 
 1. **TURN** `KNOB 1 KEY` to 10 o'clock.
 2. **TAP** `M4` on.
@@ -382,7 +459,7 @@ Glowing lines like a sign at the fair. `KNOB 8 SHARP` draws a bright line round 
 |---|---|
 | ![Before](guide/img/plain.jpg) | ![After](guide/img/neon.jpg) |
 
-![Controller settings for Recipe: Neon](guide/img/controller-18-3.svg)
+![Controller settings for Recipe: Neon](guide/img/controller-21-3.svg)
 
 1. **TURN** `KNOB 1 KEY` to 10 o'clock.
 2. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
@@ -416,7 +493,7 @@ While a team's button is lit, the knobs change jobs. A knob now sets **how much 
 
 ### Boom! Your first beat
 
-![Knobs 1 and 5 and the LOW button](guide/img/controller-20-5.svg)
+![Knobs 1 and 5 and the LOW button](guide/img/controller-23-5.svg)
 
 1. **TURN** `KNOB 1 KEY` to 10 o'clock.
 2. **TURN** `KNOB 5 BRIGHT` to 9 o'clock. Short comet tails.
@@ -471,7 +548,7 @@ You've only got two hands. Get some robots to help.
 
 The looper **remembers how you move the knobs** and plays it again and again. Your hands are free for something else!
 
-![Button M8 and slider 4](guide/img/controller-23-2.svg)
+![Button M8 and slider 4](guide/img/controller-26-2.svg)
 
 1. **TAP** `M8` on. It's recording!
 2. **SLIDE** Move a slider or knob. Move lots if you like.
@@ -500,7 +577,7 @@ The looper **remembers how you move the knobs** and plays it again and again. Yo
 
 A robot that turns the knobs for you. It jumps to surprise spots in a pattern that repeats every **8 seconds**.
 
-![LOW and MID lit, with sliders 4 and 6 raised](guide/img/controller-24-2.svg)
+![LOW and MID lit, with sliders 4 and 6 raised](guide/img/controller-27-2.svg)
 
 1. **TAP** `◀◀ LOW` **and** `▶▶ MID`, so both are lit.
 2. **SLIDE** Pass `SLIDER 4 SPIN` through the middle, then push it away. Further means wilder.
@@ -528,7 +605,7 @@ For **one** knob: light `◀◀ LOW` and `▶▶ MID` and bring that knob back t
 
 Light `▶▶ MID` and `■ HIGH` together. Now three knobs are the robot's settings, and the rest do nothing.
 
-![MID and HIGH lit, with knobs 1, 2 and 8 marked](guide/img/controller-25-2.svg)
+![MID and HIGH lit, with knobs 1, 2 and 8 marked](guide/img/controller-28-2.svg)
 
 | Knob | What it sets | Left | Right |
 | --- | --- | --- | --- |
@@ -570,9 +647,10 @@ Something weird happening? Find it here.
 | I only see my camera | Turn `KNOB 1 KEY` up. The old picture needs dark places to show. |
 | The picture is frozen or one colour | Turn `KNOB 1 KEY` left, then tap `◀ TRACK`. |
 | Everything is too bright | Turn `KNOB 5 BRIGHT` left. Check `KNOB 8 SHARP` is off. |
-| Everything is black | Check the camera. If `MARKER SET` is lit, turn it off. Turn `KNOB 2 MIX` to the middle. |
+| Everything is black | Check the camera. Turn `KNOB 2 MIX` to the middle, because it goes black when it is far right. If `MARKER SET` is lit, turn it off. |
+| It flickers | Turn `KNOB 2 MIX` and `KNOB 6 SMEAR` to the middle or a little to the right. |
 | It moves by itself | That's a loop, the robot or the music. `TRACK ▶` stops all three. |
-| It doesn't hear my music | Turn the music up. Check you set a push with `◀◀ LOW`, `▶▶ MID` or `■ HIGH`. Then ask a grown-up to check the sound cable. |
+| It doesn't hear my music | Turn the music up. Check you set a push with `◀◀ LOW`, `▶▶ MID` or `■ HIGH`. Then ask a grown-up to check the sound cable. Did someone press `)` on a keyboard? Restart auto waaave. |
 | `◀ TRACK` won't clear | Move any knob first, then tap until its light goes on. |
 | Trails are chunky or jumpy | Look at the lights next to sliders 1 to 4. R is very strong. |
 | Sliders are super strong with no lights on | Ghost mode (`R8`) was used. Restart auto waaave. |
@@ -589,6 +667,10 @@ Something weird happening? Find it here.
 | Starting and stopping | If the Pi is set up to start it, it opens by itself. Esc on a keyboard closes it. To start it by hand, run `make run` in the `AUTO_WAAAVE_4_5` folder. Shut the Pi down with `sudo shutdown -h now` before unplugging it. |
 | What is saved | Nothing. Loops and settings are gone after a restart. |
 | Known quirks | The `▶▶ MID` push on `SLIDER 1 SIDEWAYS` follows low sounds, not middle ones. Ghost mode's stronger ranges last until a restart. Three marker buttons each do two jobs. |
+
+auto_waaave was made by [Andrei Jay](https://andreijaycreativecoding.com/AUTO-WAAAVE-MANUAL). The looper that starts right away and the randomizer are new in this version.
+
+## Keyboard and code settings
 
 ### With a keyboard
 
@@ -607,7 +689,19 @@ Keys add to what the knobs do. Hold them down, because each press is a tiny step
 | `1` | clear the picture | `5` `6` | fold top-bottom, left-right |
 | `2` `3` `4` | flip brightness, colour, colour strength | `7` | magic door |
 
-auto_waaave was made by [Andrei Jay](https://andreijaycreativecoding.com/AUTO-WAAAVE-MANUAL). The looper that starts right away and the randomizer are new in this version.
+> **! DON'T PRESS )**
+>
+> It changes how loud the program thinks the sound is, and the music almost stops pushing the picture. Only a restart fixes it.
+
+### Settings in the code
+
+These need a change in `AUTO_WAAAVE_4_5/src` and then `make` on the Pi. Nobody has tried them on a Pi with this version, so keep a copy of the working one.
+
+| Setting | Where | What it does |
+| --- | --- | --- |
+| Delay length | `framebufferLength` in `ofApp.cpp` | How many pictures are remembered, 30 for each second. More uses more memory, so lower the resolution first. |
+| Lower resolution | `scaleswitch=0`, `width=320` **and** `height=240` in `ofApp.cpp` | A blockier picture that leaves room for `framebufferLength=120`, a 4-second delay. Change all three, or the picture is squeezed into a corner. `MARKER ▶` no longer crops. |
+| Output size | `settings.setSize` in `main.cpp` | The size sent to the screen, 720x480 now. It should match the Pi's HDMI mode. The picture itself is still made at 640x480, so bigger isn't sharper. |
 
 ## Cheat sheet: knobs
 
@@ -640,7 +734,7 @@ S, M and R next to sliders 1 to 7 are CC 32–38, 48–54 and 64–70.
 
 ## Cheat sheet: buttons
 
-![The buttons that change modes are lit](guide/img/controller-29-1.svg)
+![The buttons that change modes are lit](guide/img/controller-33-1.svg)
 
 | Button | Does | MIDI CC |
 | --- | --- | --- |
@@ -649,6 +743,7 @@ S, M and R next to sliders 1 to 7 are CC 32–38, 48–54 and 64–70.
 | `■ HIGH` | knobs set the push from high sounds | 42 |
 | `◀◀ LOW` + `▶▶ MID` | knobs set how wild the **randomizer** is | 43 + 44 |
 | `▶▶ MID` + `■ HIGH` | **randomizer** settings: `KNOB 1 KEY` speed, `KNOB 2 MIX` jump or slide, `KNOB 8 SHARP` pattern, left is off | 44 + 42 |
+| `◀◀ LOW` + `■ HIGH` | nothing special: the last one you lit wins. The same goes for all three | 43 + 42 |
 | `S8` | knobs set the push from bright parts of the camera | 39 |
 | `M8` | **looper**: on records, off plays the loop | 55 |
 | `R8` | ghost mode (feedforward) | 71 |
