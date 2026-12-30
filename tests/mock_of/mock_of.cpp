@@ -172,13 +172,22 @@ GLint ofShader::loc(const string& n) const {
     return it->second;
 }
 
+vector<ofSoundDevice> mock::microphones = {{"Mock microphone", 2, true}};
+vector<mock::Camera> mock::cameras = {{"Mock camera", true}};
+vector<ofVideoDevice> ofVideoGrabber::listDevices() const {
+    vector<ofVideoDevice> found;
+    for (auto& c : mock::cameras) found.push_back({(int)found.size(), c.name, "/dev/" + c.name});
+    return found;
+}
 bool ofVideoGrabber::initGrabber(int w_, int h_) {
+    if (device >= (int)mock::cameras.size() || !mock::cameras[device].opens) return false;
     w = w_; h = h_;
     pixels.resize(w * h * 4);
     tex = mock::makeTexture(w, h);
     return true;
 }
 void ofVideoGrabber::update() {
+    if (!tex) return;
     // Mostly dark, so luma keying lets the feedback fill most of the picture.
     static const unsigned char bars[8][3] = {{90, 90, 90}, {80, 75, 10}, {8, 70, 75}, {230, 220, 60},
                                              {70, 12, 66}, {85, 14, 14}, {12, 16, 80}, {4, 4, 4}};

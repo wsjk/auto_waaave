@@ -12,6 +12,7 @@
 
 #include "iostream"
 #include "Randomizer.h"
+#include "InputDevices.h"
 
 #define MIDI_MAGIC 63.50f
 
@@ -328,6 +329,7 @@ void ofApp::setup() {
     shaderSharpen.load("shadersES2/shaderSharpen");
     //fft biz
     fft.setup();
+    openAudioSource();
     fft.setNormalize(false);
     //fft.setVolumeRange(1.0f);
     
@@ -879,9 +881,58 @@ void ofApp::inputSetup(){
         //videoGrabber.setup(settings);
     }
     if(inputswitch==1){
-        cam1.setDesiredFrameRate(30);
-        cam1.initGrabber(width,height);
+        openVideoSource(false);
     }
+}
+//-------------------------------------------------------------
+//opens the best video source, or the one after the current one. skips what does not open
+void ofApp::openVideoSource(bool next){
+    //a new grabber, because the old one never looks for devices again
+    cam1=ofVideoGrabber();
+    const vector<ofVideoDevice> sources=videoSources(cam1.listDevices());
+    const int count=sources.size();
+    int first=0;
+    for(int i=0;i<count;i++){
+        if(next && sources[i].hardwareName==videoSource){first=i+1;}
+    }
+    videoSource="";
+    videoSourceName="";
+    for(int i=0;i<count && videoSource.empty();i++){
+        const ofVideoDevice& source=sources[(first+i)%count];
+        cam1.setDesiredFrameRate(30);
+        cam1.setDeviceID(source.id);
+        if(cam1.initGrabber(width,height)){
+            videoSource=source.hardwareName;
+            videoSourceName=source.deviceName;
+            cout<<"video source: "<<source.deviceName<<" "<<videoSource<<endl;
+        }
+        else{cam1=ofVideoGrabber();}
+    }
+    if(videoSource.empty()){cout<<"video source: none found"<<endl;}
+}
+//-------------------------------------------------------------
+//ofxFft always opens audio device 1, whatever that is. this replaces it with the best one
+void ofApp::openAudioSource(){
+    ofSoundStream& stream=fft.fft.stream;
+    stream.close();
+    audioSource="";
+    for(const ofSoundDevice& source:audioSources(stream.getDeviceList(),videoSourceName)){
+        //the rest is what ofxFft uses
+        ofSoundStreamSettings settings;
+        settings.setInDevice(source);
+        settings.setInListener(&fft.fft);
+        settings.numInputChannels=std::min(source.inputChannels,2u);
+        settings.sampleRate=44100;
+        settings.bufferSize=128;
+        settings.numBuffers=2;
+        if(stream.setup(settings)){
+            audioSource=source.name;
+            cout<<"audio source: "<<audioSource<<endl;
+            return;
+        }
+        stream.close();
+    }
+    cout<<"audio source: none found"<<endl;
 }
 //--------------------------------------------------------------
 void ofApp::keyPressed(int key) {
@@ -969,6 +1020,7 @@ void ofApp::keyPressed(int key) {
     if(key=='6'){horizontalMirror=!horizontalMirror;}
     
     if(key=='7'){toroidSwitch=!toroidSwitch;}
+    if(key=='8'){openVideoSource(true);}
     
     if (key == '-') {y_skew += .01;}
     if (key == '=') {y_skew -= .01;}
@@ -1373,6 +1425,8 @@ void ofApp::midibiz(){
                 }
                 if(message.control==58){
                     if(message.value==127){
+                        //low and high together have no other meaning
+                        if(bandButtons==5){openVideoSource(true);}
                         if(clear_switch==0){
                             clear_switch=1;
                             //clear the framebuffer if thats whats up

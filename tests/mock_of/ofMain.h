@@ -114,15 +114,43 @@ private:
 };
 
 // Synthetic, deterministic camera: moving colour bars, a gradient and a ball.
+struct ofVideoDevice {
+    int id;
+    string deviceName, hardwareName;
+};
+namespace mock {
+struct Camera { string name; bool opens; };
+extern vector<Camera> cameras;
+}
+struct ofSoundDevice {
+    string name;
+    unsigned int inputChannels;
+    bool opens;
+};
+namespace mock { extern vector<ofSoundDevice> microphones; }
+struct ofSoundStreamSettings {
+    ofSoundDevice device;
+    size_t sampleRate, bufferSize, numBuffers, numInputChannels;
+    void setInDevice(const ofSoundDevice& d) { device = d; }
+    template <class Listener> void setInListener(Listener*) {}
+};
+struct ofSoundStream {
+    vector<ofSoundDevice> getDeviceList() const { return mock::microphones; }
+    bool setup(const ofSoundStreamSettings& s) { return s.device.opens; }
+    void close() {}
+};
+
 class ofVideoGrabber {
 public:
+    vector<ofVideoDevice> listDevices() const;
+    void setDeviceID(int id) { device = id; }
     void setDesiredFrameRate(int) {}
     bool initGrabber(int w, int h);
     void update();
     bool isFrameNew() const { return true; }
     void draw(float x, float y, float w, float h) const { mock::drawQuad(tex, x, y, w, h); }
 private:
-    int w = 0, h = 0;
+    int w = 0, h = 0, device = 0;
     GLuint tex = 0;
     vector<unsigned char> pixels;
 };

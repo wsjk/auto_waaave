@@ -391,6 +391,53 @@ static int testRandomizer(ofApp&) { return 0; }    // the original has none
 
 static const int FRAMES = 150;
 
+// The original app, built from this file too, cannot switch sources.
+template <class App> static int testInputs(App&, long) { return 0; }
+template <class App> static auto testInputs(App& app, int) -> decltype(app.openVideoSource(false), 0) {
+    enum { LOW_BAND = 43, HIGH_BAND = 42, CLEAR = 58 };
+    int failures = 0;
+    auto check = [&](bool ok, const char* what) { printf("%s inputs: %s\n", ok ? "ok  " : "FAIL", what); failures += !ok; };
+    auto send = [&](int cc, int v) { Script::send(app, cc, v); mock::frame++; app.update(); app.draw(); };
+    auto start = [&](vector<mock::Camera> c) { mock::cameras = c; app.openVideoSource(false); return app.videoSource; };
+    auto next = [&] { app.keyPressed('8'); app.update(); app.draw(); return app.videoSource; };
+
+    check(start({{"HDA Webcam", true}, {"USB Video", true}}) == "/dev/USB Video", "a capture stick wins in the last port");
+    check(start({{"USB Video", true}, {"HDA Webcam", true}}) == "/dev/USB Video", "and in the first port");
+    check(next() == "/dev/HDA Webcam" && next() == "/dev/USB Video", "key 8 goes round the sources");
+    check(start({{"HDA Webcam", true}}) == "/dev/HDA Webcam", "a webcam is used if there is nothing else");
+    mock::cameras.push_back({"USB Video", true});
+    check(next() == "/dev/USB Video", "a stick plugged in later is found");
+    mock::cameras.pop_back();
+    check(next() == "/dev/HDA Webcam", "and one that is gone is left");
+    check(start({{"USB Video", false}, {"HDA Webcam", true}}) == "/dev/HDA Webcam", "a source that does not open is skipped");
+    check(start({}).empty() && next().empty(), "no source at all is survived");
+
+    start({{"HDA Webcam", true}, {"USB Video", true}});
+    send(CLEAR, 127); send(CLEAR, 0);
+    const bool alone = app.videoSource == "/dev/USB Video";
+    send(LOW_BAND, 127); send(HIGH_BAND, 127);
+    send(CLEAR, 127); send(CLEAR, 0);
+    const bool once = app.videoSource == "/dev/HDA Webcam";
+    send(CLEAR, 127); send(CLEAR, 0);
+    check(alone && once && app.videoSource == "/dev/USB Video", "clear switches the source only while low and high are lit");
+    send(LOW_BAND, 0); send(HIGH_BAND, 0);
+
+    const ofSoundDevice stick{"hw:USB Video,0", 1, true}, webcam{"hw:HDA Webcam USB,0", 2, true}, card{"hw:Sound Blaster,0", 2, true},
+        alias{"default", 32, true}, output{"hw:Headphones,0", 0, true}, broken{"hw:Broken,0", 2, false};
+    auto listen = [&](vector<mock::Camera> c, vector<ofSoundDevice> m) {
+        start(c); mock::microphones = m; app.openAudioSource(); return app.audioSource;
+    };
+    const vector<mock::Camera> both = {{"HDA Webcam USB: HDA Webcam USB", true}, {"USB Video: USB Video", true}};
+    check(listen(both, {stick, webcam, alias}) == webcam.name && listen(both, {webcam, stick, alias}) == webcam.name,
+          "the webcam is the microphone when video comes from the stick, in any port");
+    check(listen(both, {alias, output, stick, webcam, card}) == card.name, "a sound card wins");
+    check(listen({both[1]}, {alias, stick}) == stick.name, "the stick's own sound is used if there is nothing else");
+    check(listen({both[0]}, {alias, webcam}) == webcam.name, "so is the webcam's");
+    check(listen(both, {broken, webcam}) == webcam.name, "a microphone that does not open is skipped");
+    check(listen(both, {output}).empty(), "no microphone at all is survived");
+    return failures;
+}
+
 int main(int argc, char** argv) {
     auto all = scenarios();
     if (argc > 1 && string(argv[1]) == "list") {
@@ -406,7 +453,7 @@ int main(int argc, char** argv) {
     if (mode == "controls") {
         ofApp app;
         app.setup();
-        return testRecording(app) + testKnobs(app) + testRandomizer(app) ? 1 : 0;
+        return testRecording(app) + testKnobs(app) + testRandomizer(app) + testInputs(app, 0) ? 1 : 0;
     }
 
     if (mode == "dump") {
