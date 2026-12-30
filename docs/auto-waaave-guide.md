@@ -2,760 +2,726 @@
 
 # auto waaave
 
-Turn your camera into swirls, rainbows and robot dance parties
+User guide: video feedback, audio reactivity, motion looper and randomizer
 
 Also as [PDF](auto-waaave-guide.pdf) to print and [web page](auto-waaave-guide.html) to download and open.
 
-![A rainbow swirl](guide/img/rainbow.jpg)
+![Hue-cycling feedback spiral](guide/img/rainbow.jpg)
 
-## How this book works
+## About this guide
 
-This book is like a LEGO manual for video. Pictures of the controller have **numbered dots**. Do the dots in order and something cool happens.
+Controls are shown on a drawing of the nanoKONTROL2. **Numbered dots** match the numbered steps. Yellow knobs and sliders show the position to set.
 
-### The dots
+### Actions
 
-1. **TAP** Press a button and let go. Its light goes on. Tap again and it goes off.
+1. **TAP** Press and release a button. Buttons are toggles: lit is on.
 2. **TURN** Turn a knob.
-3. **SLIDE** Push a slider up or down.
-4. **LOOK** Watch the screen.
+3. **SLIDE** Move a slider.
+4. **LOOK** Check the output.
 
-### How things are written
+### Notation
 
-| You see | It means |
+| Notation | Meaning |
 | --- | --- |
-| `KNOB 1 KEY` | the first knob from the left |
-| `SLIDER 3 ZOOM` | the third slider from the left |
-| `M8` | the button marked M, next to slider 8 |
-| `◀◀ LOW` | a button in the block on the left |
-| 10 o'clock | point the knob where a clock's hour hand would be. **12 o'clock** is straight up |
+| `KNOB 1 LUMA KEY` | knob 1, counted from the left, and its parameter |
+| `SLIDER 3 Z` | slider 3, counted from the left, and its parameter |
+| `M8` | the M button next to slider 8. S, M and R are the solo, mute and record buttons |
+| `◀◀ LOW` | a transport button and its function |
+| 10 o'clock | knob pointer position. 12 o'clock is the center |
 
-> **! FLASHING PICTURES**
+> **! PHOTOSENSITIVITY WARNING**
 >
-> auto waaave can make fast flashing patterns. Flashing can make some people ill, especially people with epilepsy. Tell people before you show it. If you feel strange, look away and stop.
+> Some settings strobe at up to 30 frames per second, which can trigger seizures in people with photosensitive epilepsy. Warn your audience, and stop if anyone feels unwell.
 
-**★ MISSION: Missions**
+# Part 1: Basics
 
-- [ ] Every few pages there is a mission. Tick the box when you've done it.
-- [ ] There are no wrong answers. If it looks cool, it IS cool.
+Signal flow, controller layout, startup, and how knobs pick up stored values.
 
-# Part 1: Meet it
+## Signal flow
 
-A little computer that paints with your camera.
+auto waaave is a video feedback processor. It keeps the last 60 output frames in a **delay line**. For each new frame, it reads one stored frame, transforms it, and combines it with the live input. The result goes to the screen and back into the delay line, 30 times a second.
 
-## What does it do?
-
-Have you ever stood between two mirrors and seen yourself again and again and again? auto waaave does that with **video**.
-
-It takes the picture from your camera and mixes in the picture it made **a moment ago**. Then it does it again, 30 times every second. Old pictures pile up behind the new one. That's called **feedback**.
-
-| What the camera sees | With feedback | Feedback, spinning and changing colour |
+| Input | Feedback, no transform | Feedback with Z, rotate and hue offset |
 |---|---|---|
-| ![What the camera sees](guide/img/plain.jpg) | ![With feedback](guide/img/trails.jpg) | ![Feedback, spinning and changing colour](guide/img/rainbow.jpg) |
+| ![Input](guide/img/plain.jpg) | ![Feedback, no transform](guide/img/trails.jpg) | ![Feedback with Z, rotate and hue offset](guide/img/rainbow.jpg) |
 
-### The magic trick
+### Order of processing
 
-Every knob changes the **old** picture a tiny bit. The change happens again on every trip round, so tiny changes grow into giant ones.
+| Stage | Controls |
+| --- | --- |
+| 1. Read a stored frame | `SLIDER 8 DELAY` |
+| 2. Transform its coordinates | `SLIDER 1 X` `SLIDER 2 Y` `SLIDER 3 Z` `SLIDER 4 ROTATE`, mirrors and wrap |
+| 3. Change its color | `KNOB 3 HUE` `KNOB 4 SATURATION` `KNOB 5 BRIGHTNESS` `SLIDER 5 HUE MOD` `SLIDER 6 HUE OFFSET` `SLIDER 7 HUE LFO`, inverts |
+| 4. Combine it with the input | `KNOB 2 MIX`, then `KNOB 1 LUMA KEY` |
+| 5. Blend in the previous output frame | `KNOB 6 TEMPORAL MIX` `KNOB 7 TEMPORAL RES` |
+| 6. Sharpen, display and store | `KNOB 8 SHARPEN` |
 
-- **Make it a bit bigger…:** …and it grows and grows into a tunnel.
-- **Turn it a little…:** …and it keeps turning into a swirl.
-- **Shift the colour a little…:** …and you get every colour of the rainbow.
-- **Make it a bit darker…:** …and trails fade away like a comet's tail.
-
-> **★ SMALL MOVES WIN**
+> **★ CHANGES ACCUMULATE**
 >
-> Because everything repeats, a tiny nudge is often better than a big push. Go slowly!
+> Each transform is applied again on every pass through the loop. A 1% zoom per pass doubles the size in about 70 passes. Small settings are usually enough.
 
-## Meet the controller
+## Controller layout
 
-This is a **nanoKONTROL2**. It has 8 knobs, 8 sliders and lots of buttons. We count from **1 to 8**, left to right. Don't try to remember it all!
+The app is controlled by a Korg **nanoKONTROL2**, which has 8 knobs, 8 sliders and three buttons per channel, plus transport buttons. Channels are numbered 1 to 8 from the left.
 
-![The nanoKONTROL2 with its eight knobs and sliders numbered](guide/img/controller-5-2.svg)
+![The nanoKONTROL2 with its eight channels numbered](guide/img/controller-5-2.svg)
 
-| Knob | What it does to the old picture | Slider | What it does to the old picture |
+| Knob | Effect on the feedback | Slider | Effect on the feedback |
 | --- | --- | --- | --- |
-| `KNOB 1 KEY` | how much of it shows in dark places | `SLIDER 1 SIDEWAYS` | slides it left or right |
-| `KNOB 2 MIX` | blends old and new | `SLIDER 2 UP-DOWN` | slides it up or down |
-| `KNOB 3 HUE` | stretches the colours | `SLIDER 3 ZOOM` | makes it grow or shrink |
-| `KNOB 4 COLOUR` | stronger or paler colour | `SLIDER 4 SPIN` | spins it |
-| `KNOB 5 BRIGHT` | brighter or darker | `SLIDER 5 FEWER COLOURS` | uses fewer colours |
-| `KNOB 6 SMEAR` | smears moving things | `SLIDER 6 RAINBOW` | shifts the colour every time round |
-| `KNOB 7 SMEAR BOOST` | makes the smear stronger | `SLIDER 7 RAINBOW WOBBLE` | colours shift in waves |
-| `KNOB 8 SHARP` | crispy, glowing edges | `SLIDER 8 DELAY` | shows an older picture |
+| `KNOB 1 LUMA KEY` | keys it into dark parts of the input | `SLIDER 1 X` | horizontal displacement |
+| `KNOB 2 MIX` | crossfades input and feedback | `SLIDER 2 Y` | vertical displacement |
+| `KNOB 3 HUE` | hue multiplier | `SLIDER 3 Z` | zoom |
+| `KNOB 4 SATURATION` | saturation multiplier | `SLIDER 4 ROTATE` | rotation |
+| `KNOB 5 BRIGHTNESS` | brightness multiplier | `SLIDER 5 HUE MOD` | limits the hue range |
+| `KNOB 6 TEMPORAL MIX` | blends in the previous output frame | `SLIDER 6 HUE OFFSET` | adds a constant to hue |
+| `KNOB 7 TEMPORAL RES` | saturation and brightness boost of that frame | `SLIDER 7 HUE LFO` | hue shift that depends on hue |
+| `KNOB 8 SHARPEN` | sharpens the output | `SLIDER 8 DELAY` | delay time |
 
-- **One-way controls:** `KNOB 1 KEY` `KNOB 7 SMEAR BOOST` `KNOB 8 SHARP` `SLIDER 5 FEWER COLOURS` `SLIDER 8 DELAY` are **off** when they are all the way left or down.
-- **Two-way controls:** All the others are **off in the middle**. Go one way or the other from there.
+- **Unipolar controls:** `KNOB 1 LUMA KEY` `KNOB 7 TEMPORAL RES` `KNOB 8 SHARPEN` `SLIDER 5 HUE MOD` `SLIDER 8 DELAY` run from 0 to maximum. Zero is fully left or down.
+- **Bipolar controls:** All others run from negative to positive. Zero is at the center.
 
-## Switch it on
+## Startup and first patch
 
-1. **DO** Plug in the screen, the camera or video box, and the controller **first**.
-2. **DO** Plug in the power **last**.
-3. **LOOK** Wait a minute or two. auto waaave starts by itself and shows your camera.
-4. **TAP** Turn off every light on the controller, so you start clean.
+1. **DO** Connect the display, video input and controller.
+2. **DO** Connect power last. USB devices are only detected at startup.
+3. **LOOK** After a minute or two the app starts and shows the input.
+4. **TAP** Turn off any lit buttons.
 
-### Your first trail
+### Basic luma key feedback
 
 ![Knob 1 at 10 o'clock](guide/img/controller-6-3.svg)
 
-1. **TURN** `KNOB 1 KEY` all the way left, then slowly to 10 o'clock.
-2. **LOOK** Wave something bright in front of something dark. It leaves a trail!
-3. **TAP** `◀ TRACK` wipes the trails away.
+1. **TURN** `KNOB 1 LUMA KEY` fully left, then to 10 o'clock.
+2. **LOOK** Move a bright object against a dark background. It leaves trails.
+3. **TAP** `◀ TRACK` clears the delay line.
 
-| `KNOB 1 KEY` all the way left | `KNOB 1 KEY` at 10 o'clock |
+| `KNOB 1 LUMA KEY` fully left | `KNOB 1 LUMA KEY` at 10 o'clock |
 |---|---|
-| ![KNOB 1 KEY all the way left](guide/img/plain.jpg) | ![KNOB 1 KEY at 10 o&#x27;clock](guide/img/trails.jpg) |
+| ![KNOB 1 LUMA KEY fully left](guide/img/plain.jpg) | ![KNOB 1 LUMA KEY at 10 o&#x27;clock](guide/img/trails.jpg) |
 
-> **★ WHY DARK PLACES?**
+> **★ HOW THE KEY WORKS**
 >
-> `KNOB 1 KEY` swaps the **dark** parts of the camera picture for the old picture. Bright things stay on top. A bright toy and a dark room work best.
+> Input pixels darker than the `KNOB 1 LUMA KEY` threshold are replaced with feedback. Brighter pixels show the input. High-contrast input works best.
 
-> **! THE WHOLE SCREEN IS STUCK?**
+> **! OUTPUT FROZEN**
 >
-> The knob is too high, so everything counts as dark. Turn `KNOB 1 KEY` left a bit.
+> The threshold is above the brightness of the whole input, so only feedback is shown. Turn `KNOB 1 LUMA KEY` left.
 
-## The secret: sleepy knobs
+## Pickup and reset
 
-Sometimes you turn a knob and **nothing happens**. It's not broken. It's asleep!
+Every parameter has a stored value, which can differ from the physical knob position after a startup, a reset or a mode change. To avoid jumps, a control has **no effect until it reaches or passes the stored value**. This is called pickup.
 
-The program remembers a number for each knob. If the real knob is somewhere else, the picture would jump. So the knob sleeps until you turn it **past the number it remembers**. Then it wakes up.
+- **Unipolar, after a reset:** The stored value is 0. Turn fully left (or down), then up.
+- **Bipolar, after a reset:** The stored value is 0. Move through the center.
 
-- **Wake a one-way knob:** Turn it all the way left, then turn it up.
-- **Wake a two-way knob:** Turn it through the middle.
+If you don't know the stored value, sweep the control across its whole range.
 
-That's after a reset. Any other time, sweep the knob slowly from one end to the other. It wakes up on the way.
+### Full reset
 
-### Start fresh
+![The two TRACK buttons](guide/img/controller-7-5.svg)
 
-![The two TRACK buttons](guide/img/controller-7-6.svg)
+1. **TAP** Turn off all lit buttons.
+2. **TAP** `TRACK ▶` on. All parameters, audio and video amounts, the motion loop and the randomizer are reset.
+3. **TAP** `TRACK ▶` off.
+4. **TAP** `◀ TRACK` clears the delay line.
 
-1. **TAP** Turn off every button that's lit.
-2. **TAP** `TRACK ▶` so it lights. Every knob, sound setting, loop and robot goes back to zero.
-3. **TAP** `TRACK ▶` again to turn its light off.
-4. **TAP** `◀ TRACK` to wipe the picture.
-
-> **! ONE TAP DOES NOTHING?**
+> **! RESET AND CLEAR TRIGGER WHEN TURNED ON**
 >
-> `TRACK ▶` and `◀ TRACK` only work when their light goes **on**. If it was already on, tap twice. `◀ TRACK` also needs you to move another control before it works again.
+> If the button is already lit, tap it twice. `◀ TRACK` also needs a message from another control before it works a second time.
 
-**★ MISSION: Wake up!**
+> **★ WHAT RESET DOESN'T CHANGE**
+>
+> Reset leaves the toggles (range, mirror, wrap, invert) as they are. Turn those off by hand.
 
-- [ ] Do a full Start fresh.
-- [ ] Turn `KNOB 1 KEY` until it wakes up. Where was it hiding?
+# Part 2: Feedback controls
 
-# Part 2: Make pictures
+Geometry, color, mix, temporal filter, delay and edge modes, followed by six example patches.
 
-Move it, colour it, fold it. Then try the recipe cards.
+## Geometry
 
-## Move it
+Set up a luma key first (`KNOB 1 LUMA KEY` at 10 o'clock), then move one slider slightly off center.
 
-Start with a trail (`KNOB 1 KEY` at 10 o'clock). Then move **one** slider a tiny bit away from the middle.
+- **`SLIDER 3 Z`:** Zoom. Below center the feedback expands, above center it shrinks. 0.95 to 1.05 per pass.
+- **`SLIDER 4 ROTATE`:** Rotation around the center of the frame. ±18° per pass.
+- **`SLIDER 1 X`:** Horizontal displacement. ±1% of the width per pass.
+- **`SLIDER 2 Y`:** Vertical displacement. ±1% of the height per pass.
 
-- **`SLIDER 3 ZOOM`:** Down: the old picture grows and rushes past you. Up: it shrinks into the distance.
-- **`SLIDER 4 SPIN`:** Spins it. Up goes one way, down goes the other.
-- **`SLIDER 1 SIDEWAYS`:** Trails fly sideways.
-- **`SLIDER 2 UP-DOWN`:** Trails fly up or down.
+### Range buttons
 
-### Super powers: S, M and R
-
-Sliders 1 to 4 have three little buttons next to them. They make that slider **stronger**. Light one at a time.
+The S, M and R buttons multiply the range of sliders 1 to 4.
 
 ![Slider 4 and its S, M and R buttons](guide/img/controller-9-5.svg)
 
-| no light: small | S: 2 times | M: 5 times | R: 10 times |
+| none: ×1 | S: ×2 | M: ×5 | R: ×10 |
 |---|---|---|---|
-| ![no light: small](guide/img/spin0.jpg) | ![S: 2 times](guide/img/spinS.jpg) | ![M: 5 times](guide/img/spinM.jpg) | ![R: 10 times](guide/img/spinR.jpg) |
+| ![none: ×1](guide/img/spin0.jpg) | ![S: ×2](guide/img/spinS.jpg) | ![M: ×5](guide/img/spinM.jpg) | ![R: ×10](guide/img/spinR.jpg) |
 
-> **! NOTHING CHANGES WHEN I TAP S, M OR R?**
+> **! RANGE BUTTONS APPLY ON THE NEXT SLIDER MOVE**
 >
-> The button changes what the slider **can** do. Wiggle the slider to use the new power. If two are lit, the strongest one wins.
+> Move the slider after changing its range. If more than one is lit, the largest range is used.
 
-**★ MISSION: Mover**
+**★ TRY IT: Exercises**
 
-- [ ] Make a tunnel you fall into.
-- [ ] Make `SLIDER 4 SPIN` spin with R. How many copies can you see?
+- [ ] Build a zoom tunnel with `SLIDER 3 Z` alone.
+- [ ] Compare `SLIDER 4 ROTATE` at the same position with S, M and R.
 
-## Colour it
+## Color
 
-These change the old picture's colours. They look best when the picture is moving, so add a little `SLIDER 3 ZOOM` first.
+Color controls act on the feedback in HSB. They are easiest to see with some `SLIDER 3 Z` or `SLIDER 4 ROTATE`, which separates the passes.
 
-- **`SLIDER 6 RAINBOW`:** The rainbow maker. Each trip round, the colour moves on one step.
-- **`SLIDER 7 RAINBOW WOBBLE`:** A wavy rainbow. Some colours move more than others.
-- **`SLIDER 5 FEWER COLOURS`:** Cuts out colours. Try it together with `SLIDER 6 RAINBOW` for gold and speckles.
-- **`KNOB 3 HUE`:** Stretches or squeezes the colours.
-- **`KNOB 4 COLOUR`:** Right: super strong colour. Left: fades to grey.
-- **`KNOB 5 BRIGHT`:** Left: trails fade away. Right: trails glow brighter and brighter.
-- **`KNOB 8 SHARP`:** Crisp, glowing edges. A little goes a long way!
-- **Stronger rainbows:** S, M and R next to sliders 6 and 7 make them 2, 4 and 8 times stronger.
+- **`SLIDER 6 HUE OFFSET`:** Adds a constant to hue on each pass. Produces full-spectrum cycling.
+- **`SLIDER 7 HUE LFO`:** Adds a hue shift that depends on the current hue, so colors cycle unevenly.
+- **`SLIDER 5 HUE MOD`:** Wraps hue at a lower maximum, which limits the palette. Has most effect together with `SLIDER 6 HUE OFFSET`.
+- **`KNOB 3 HUE`:** Hue multiplier, 0.75 to 1.25.
+- **`KNOB 4 SATURATION`:** Saturation multiplier, 0.8 to 1.2.
+- **`KNOB 5 BRIGHTNESS`:** Brightness multiplier, 0.8 to 1.2. Below center, trails decay. Above center, they build up to full brightness.
+- **`KNOB 8 SHARPEN`:** Sharpens the output before it is stored, so edges are enhanced again on each pass.
+- **Range buttons:** Sliders 6 and 7: S ×2, M ×4, R ×8.
 
-| `SLIDER 6 RAINBOW` | `SLIDER 6 RAINBOW` and `SLIDER 5 FEWER COLOURS` | `SLIDER 6 RAINBOW` and `KNOB 8 SHARP` |
+| `SLIDER 6 HUE OFFSET` | `SLIDER 6 HUE OFFSET` and `SLIDER 5 HUE MOD` | `SLIDER 6 HUE OFFSET` and `KNOB 8 SHARPEN` |
 |---|---|---|
-| ![SLIDER 6 RAINBOW](guide/img/rainbow.jpg) | ![SLIDER 6 RAINBOW and SLIDER 5 FEWER COLOURS](guide/img/gold.jpg) | ![SLIDER 6 RAINBOW and KNOB 8 SHARP](guide/img/neon.jpg) |
+| ![SLIDER 6 HUE OFFSET](guide/img/rainbow.jpg) | ![SLIDER 6 HUE OFFSET and SLIDER 5 HUE MOD](guide/img/gold.jpg) | ![SLIDER 6 HUE OFFSET and KNOB 8 SHARPEN](guide/img/neon.jpg) |
 
-> **★ SLIDER 5 IS BACKWARDS**
+> **★ HUE MOD RANGE IS INVERTED**
 >
-> It is strongest with **no** lights on. S, M and R make it gentler.
+> `SLIDER 5 HUE MOD` has its widest range with no button lit. S, M and R reduce it to ½, ⅓ and ¼.
 
-**Opposites:** `MARKER SET`, `◀ MARKER` and `MARKER ▶` flip brightness, colour strength and colour. Each also does a **second job**. See **Buttons with two jobs**.
+`MARKER SET`, `◀ MARKER` and `MARKER ▶` invert brightness, saturation and hue. See **Combined toggles**.
 
-**★ MISSION: Painter**
+## Mix
 
-- [ ] Find a setting that looks like fire.
-
-## Blend
-
-`KNOB 1 KEY` only paints in dark places. `KNOB 2 MIX` blends the old picture into the **whole** picture, bright parts too. Start fresh and try it on its own first.
+`KNOB 2 MIX` crossfades the whole frame between input and feedback, regardless of brightness. The luma key is applied after it.
 
 ![Knob 2 at 2 o'clock](guide/img/controller-11-2.svg)
 
-1. **TURN** `KNOB 2 MIX` through the middle to wake it up.
-2. **TURN** Slowly right, to 2 o'clock. You turn see-through, with soft trails.
-3. **TURN** Now left, to 10 o'clock. The old picture is **taken away** and you get flickering stripes.
+1. **TURN** `KNOB 2 MIX` through the center to pick it up.
+2. **TURN** Right, to 2 o'clock: 90% feedback, 10% input. Long, translucent trails.
+3. **TURN** Left, to 10 o'clock: negative mix. Feedback is **subtracted**, which gives alternating stripes and strobing.
 
-| `KNOB 2 MIX` 2 o'clock | `KNOB 2 MIX` 10 o'clock |
+| `KNOB 2 MIX` at 2 o'clock | `KNOB 2 MIX` at 10 o'clock |
 |---|---|
-| ![KNOB 2 MIX 2 o&#x27;clock](guide/img/mixblend.jpg) | ![KNOB 2 MIX 10 o&#x27;clock](guide/img/mixstripes.jpg) |
+| ![KNOB 2 MIX at 2 o&#x27;clock](guide/img/mixblend.jpg) | ![KNOB 2 MIX at 10 o&#x27;clock](guide/img/mixstripes.jpg) |
 
-> **★ THE BEST SPOT**
+| Position | Mix | Result |
+| --- | --- | --- |
+| fully left | -2 | strong subtraction, strobing |
+| 12 o'clock | 0 | input only |
+| 1 o'clock | 0.5 | equal parts |
+| just past 2 o'clock | 1 | feedback only |
+| fully right | 2 | input is subtracted, output goes to black |
+
+> **! BLACK OUTPUT OR STROBING**
 >
-> Between 1 and 2 o'clock. Add a little `SLIDER 3 ZOOM` or `SLIDER 6 RAINBOW` and the blend drifts and changes colour.
+> Black: `KNOB 2 MIX` is past the feedback-only point, so turn it back to 2 o'clock. Strobing: both `KNOB 2 MIX` and `KNOB 6 TEMPORAL MIX` strobe when they are negative.
 
-> **! FLASHING, OR ALL BLACK?**
->
-> `KNOB 2 MIX` and `KNOB 6 SMEAR` can **flash fast** when they are left of the middle. Warn people first. If the picture goes black, `KNOB 2 MIX` is too far right. Turn it back to 2 o'clock or less.
+## Temporal filter
 
-**★ MISSION: Ghost**
+The temporal filter blends the previous output frame into the current one. That frame is not transformed, and `SLIDER 8 DELAY` has no effect on it.
 
-- [ ] Be so see-through that you can only just be seen.
+- **`KNOB 6 TEMPORAL MIX`:** Amount, -1.1 to 1.1. Positive values blur motion. Negative values give stripes and strobing.
+- **`KNOB 7 TEMPORAL RES`:** Resonance: raises the saturation and brightness of the previous frame. No effect while `KNOB 6 TEMPORAL MIX` is 0.
 
-## Smear
+### With hue cycling
 
-`KNOB 6 SMEAR` blurs things that move, like a long photo. It always uses the picture from just before, so `SLIDER 8 DELAY` and the other sliders don't move it.
+![Temporal filter with hue cycling](guide/img/controller-12-4.svg)
 
-- **`KNOB 6 SMEAR`:** Right: a soft blur. Left: stripes and flicker.
-- **`KNOB 7 SMEAR BOOST`:** Makes the smear brighter and more colourful. It does nothing until `KNOB 6 SMEAR` is on.
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
+2. **SLIDE** `SLIDER 3 Z` to 25%.
+3. **SLIDE** `SLIDER 6 HUE OFFSET` to 60%.
+4. **TURN** `KNOB 7 TEMPORAL RES` to 12 o'clock.
+5. **TURN** `KNOB 6 TEMPORAL MIX` to 2 o'clock for smooth gradients, or 9 o'clock for stripes.
 
-### Mix it with a rainbow
-
-![A rainbow with smear](guide/img/controller-12-4.svg)
-
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
-2. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
-3. **SLIDE** `SLIDER 6 RAINBOW` a little above the middle.
-4. **TURN** `KNOB 7 SMEAR BOOST` to 12 o'clock.
-5. **TURN** `KNOB 6 SMEAR` to 2 o'clock, then to 9 o'clock.
-
-| just `KNOB 6 SMEAR` | `KNOB 6 SMEAR` and `KNOB 7 SMEAR BOOST` | melted rainbow | zebra |
+| `KNOB 6 TEMPORAL MIX` only | `KNOB 6 TEMPORAL MIX` and `KNOB 7 TEMPORAL RES` | positive, hue cycling | negative, hue cycling |
 |---|---|---|---|
-| ![just KNOB 6 SMEAR](guide/img/smearlong.jpg) | ![KNOB 6 SMEAR and KNOB 7 SMEAR BOOST](guide/img/smearboost.jpg) | ![melted rainbow](guide/img/smearcloud.jpg) | ![zebra](guide/img/smearzebra.jpg) |
+| ![KNOB 6 TEMPORAL MIX only](guide/img/smearlong.jpg) | ![KNOB 6 TEMPORAL MIX and KNOB 7 TEMPORAL RES](guide/img/smearboost.jpg) | ![positive, hue cycling](guide/img/smearcloud.jpg) | ![negative, hue cycling](guide/img/smearzebra.jpg) |
 
-**★ MISSION: Smearer**
+## Delay and feedforward
 
-- [ ] Find a zebra pattern you like.
+`SLIDER 8 DELAY` sets which stored frame is read, from the previous frame up to 60 frames (**2 seconds**) back.
 
-## Time travel
-
-auto waaave remembers the last **2 seconds** of pictures. `SLIDER 8 DELAY` picks how far back it looks. Down is just now. Up is 2 seconds ago.
-
-| `SLIDER 8 DELAY` down: one long trail | `SLIDER 8 DELAY` up: separate copies | Ghost mode: one ghost |
+| `SLIDER 8 DELAY` at 0: continuous trail | `SLIDER 8 DELAY` at 70%: separate copies | Feedforward: single echo |
 |---|---|---|
-| ![SLIDER 8 DELAY down: one long trail](guide/img/trails.jpg) | ![SLIDER 8 DELAY up: separate copies](guide/img/clones.jpg) | ![Ghost mode: one ghost](guide/img/ghostdelay.jpg) |
+| ![SLIDER 8 DELAY at 0: continuous trail](guide/img/trails.jpg) | ![SLIDER 8 DELAY at 70%: separate copies](guide/img/clones.jpg) | ![Feedforward: single echo](guide/img/ghostdelay.jpg) |
 
 ![Knob 1, slider 8 and button R8](guide/img/controller-13-3.svg)
 
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
-2. **SLIDE** `SLIDER 8 DELAY` about two thirds up. Move, and see your copies follow you.
-3. **TAP** `R8` for ghost mode (below). Tap it again to go back.
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
+2. **SLIDE** `SLIDER 8 DELAY` to 70%. Moving objects repeat at that interval.
+3. **TAP** `R8` switches to feedforward. Tap again for feedback.
 
-### Ghost mode
+### Feedforward
 
-With `R8` lit, it remembers the **camera** and not the finished picture. You get one ghost, not a hundred. Try `KNOB 2 MIX` at 1 o'clock.
+With `R8` lit, the delay line stores the **input** and not the output. Nothing recirculates, so you get one delayed copy. Try `KNOB 2 MIX` at 1 o'clock.
 
-> **! EVERYTHING GOT STRONGER?**
+> **! FEEDFORWARD WIDENS THE RANGES**
 >
-> Ghost mode makes the sliders and colour knobs stronger, and they **stay** that way after you turn it off. Restart auto waaave to get the gentle ones back.
+> It raises hue, saturation and brightness to 0 to 2, and X, Y and Z to ten times their range. These stay in effect after `R8` is turned off, until the app is restarted.
 
-**★ MISSION: Time traveller**
+## Mirrors and wrap
 
-- [ ] High-five yourself from 1 second ago.
+These toggles change how the feedback is read across the frame and beyond its edges. With no wrap mode on, anything outside the frame is black.
 
-## Mirrors and magic walls
+![The mirror and wrap buttons](guide/img/controller-14-2.svg)
 
-What happens at the edge of the picture? You decide.
+1. **TAP** `▶ PLAY`: horizontal mirror. The left and right halves match.
+2. **TAP** `● REC`: vertical mirror. The top and bottom halves match.
+3. **TAP** `CYCLE`: toroidal wrap. Content that leaves one edge enters at the opposite one.
+4. **TAP** `◀ MARKER`: mirror wrap. Content reflects at the edges. Also inverts saturation.
 
-![The mirror and wall buttons](guide/img/controller-14-2.svg)
-
-1. **TAP** `▶ PLAY` folds the old picture left to right, like a butterfly.
-2. **TAP** `● REC` folds it top to bottom. Use both for a kaleidoscope.
-3. **TAP** `CYCLE` is a magic door: leave on one side, come back on the other.
-4. **TAP** `◀ MARKER` turns the edges into mirrors. It also flips colour strength.
-
-| Both folds | The magic door |
+| Horizontal and vertical mirror | Toroidal wrap with X and Y displacement |
 |---|---|
-| ![Both folds](guide/img/butterfly.jpg) | ![The magic door](guide/img/wrapslide.jpg) |
+| ![Horizontal and vertical mirror](guide/img/butterfly.jpg) | ![Toroidal wrap with X and Y displacement](guide/img/wrapslide.jpg) |
 
-> **★ THEY'RE NOT PLAY AND RECORD**
+> **★ PLAY AND REC ARE NOT TRANSPORT CONTROLS**
 >
-> The ▶ and ● buttons are mirrors here. To record your moves, use `M8`. That's in Part 4.
+> They are the mirror toggles. Motion recording is on `M8`. See **Motion looper**.
 
-> **! THE EDGE MIRRORS DO NOTHING?**
+> **! MIRROR WRAP HAS NO EFFECT**
 >
-> The magic door wins if both are on. Turn `CYCLE` off. You also need the picture to reach the edge, so zoom or slide it.
+> Toroidal wrap takes priority, so turn `CYCLE` off. Wrapping only shows when content crosses an edge.
 
-**★ MISSION: Architect**
+**★ TRY IT: Exercises**
 
-- [ ] Build a kaleidoscope with both folds and `SLIDER 4 SPIN`.
-- [ ] Send your trail out one side and back in the other.
+- [ ] Compare toroidal and mirror wrap with the same `SLIDER 1 X` setting.
 
-## Buttons with two jobs
+## Combined toggles
 
-The three MARKER buttons each do **two things at once**. You can't have one without the other.
+Each MARKER button switches **two functions at once**. They can't be separated without changing the code.
 
 ![The three MARKER buttons](guide/img/controller-15-2.svg)
 
-| Button | Job 1: flips the old picture | Job 2 |
+| Button | Inverts | Second function |
 | --- | --- | --- |
-| A `MARKER SET` | dark becomes bright | `KNOB 1 KEY` paints in **bright** places, not dark ones. Turning it right paints **less** |
-| B `◀ MARKER` | strong colours become pale | the edges of the picture become mirrors |
-| C `MARKER ▶` | colours run backwards | for **widescreen** cameras: fixes people who look too thin. With other cameras they look too wide |
+| A `MARKER SET` | brightness | **luma key invert**: `KNOB 1 LUMA KEY` keys feedback into bright areas. Turning it right keys **less** |
+| B `◀ MARKER` | saturation | **mirror wrap** at the frame edges |
+| C `MARKER ▶` | hue | **HD aspect**: scales the input to 16:9 and crops the right side. For widescreen sources that look squeezed |
 
-| `MARKER SET`: the pattern is inside the bright things | `◀ MARKER`: mirrors fill the corners | `MARKER ▶`: wider, right side cut off |
+| `MARKER SET`: feedback inside bright areas | `◀ MARKER`: mirror wrap fills the frame | `MARKER ▶`: 4:3 input stretched and cropped |
 |---|---|---|
-| ![MARKER SET: the pattern is inside the bright things](guide/img/brightkey.jpg) | ![◀ MARKER: mirrors fill the corners](guide/img/edges.jpg) | ![MARKER ▶: wider, right side cut off](guide/img/crop.jpg) |
+| ![MARKER SET: feedback inside bright areas](guide/img/brightkey.jpg) | ![◀ MARKER: mirror wrap fills the frame](guide/img/edges.jpg) | ![MARKER ▶: 4:3 input stretched and cropped](guide/img/crop.jpg) |
 
-### Try them
+### Settings for the first two pictures
 
-1. **TAP** `MARKER SET` on, `KNOB 1 KEY` to 12 o'clock, `SLIDER 3 ZOOM` a quarter of the way up, `SLIDER 6 RAINBOW` just above the middle. Bright things turn into windows.
-2. **TAP** `MARKER SET` off. `◀ MARKER` on, `R4` on, `KNOB 1 KEY` to 10 o'clock and `SLIDER 4 SPIN` a little above the middle.
+1. **TAP** `MARKER SET` on. `KNOB 1 LUMA KEY` at 12 o'clock, `SLIDER 3 Z` at 25%, `SLIDER 6 HUE OFFSET` at 58%.
+2. **TAP** `MARKER SET` off, `◀ MARKER` and `R4` on. `KNOB 1 LUMA KEY` at 10 o'clock, `SLIDER 4 ROTATE` at 59%. `SLIDER 3 Z` and `SLIDER 6 HUE OFFSET` unchanged.
 
-**★ MISSION: Double agent**
-
-- [ ] Fill just your T-shirt with a pattern.
-- [ ] Use `◀ MARKER` to fill the whole screen, right into the corners.
-
-## Recipe: Comet
-
-Bright things get a glowing tail that fades away. Simple and beautiful. Do **Start fresh** from Part 1 first.
-
-| Before | After |
-|---|---|
-| ![Before](guide/img/plain.jpg) | ![After](guide/img/comet.jpg) |
-
-![Controller settings for Recipe: Comet](guide/img/controller-16-3.svg)
-
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
-2. **TURN** `KNOB 5 BRIGHT` to 9 o'clock.
-
-> **★ LONGER TAILS**
+> **! INPUT LOOKS TOO WIDE**
 >
-> Move `KNOB 5 BRIGHT` closer to the middle. In the middle the tail never fades.
+> `MARKER ▶` is on with a 4:3 source. Turn it off.
 
-**★ MISSION: Comet**
+## Patch: Decaying trails
 
-- [ ] Draw your name in the air with a torch.
-- [ ] Make the tail as long as you can without it getting stuck.
+Luma key with brightness below unity. Each pass is darker, so trails fade out. Reset first (see **Pickup and reset**).
 
-## Recipe: Big swirl
-
-Everything twists out from the middle, like water going down a plughole, backwards. Do **Start fresh** from Part 1 first.
-
-| Before | After |
+| Input | Output |
 |---|---|
-| ![Before](guide/img/plain.jpg) | ![After](guide/img/swirl.jpg) |
+| ![Input](guide/img/plain.jpg) | ![Output](guide/img/comet.jpg) |
 
-![Controller settings for Recipe: Big swirl](guide/img/controller-17-3.svg)
+![Controller settings for Decaying trails](guide/img/controller-16-3.svg)
 
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
-2. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
-3. **SLIDE** `SLIDER 4 SPIN` to two thirds up.
-4. **TURN** `KNOB 5 BRIGHT` to 11 o'clock.
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
+2. **TURN** `KNOB 5 BRIGHTNESS` to 9 o'clock.
 
-> **★ LEVEL UP**
+> **★ DECAY TIME**
 >
-> Put `SLIDER 3 ZOOM` above the middle and the swirl sucks everything **in**.
+> The closer `KNOB 5 BRIGHTNESS` is to center, the longer the decay. At center, trails don't fade.
 
-**★ MISSION: Big swirl**
+**★ TRY IT: Variations**
 
-- [ ] Spin it the other way.
-- [ ] Put your face right in the middle.
+- [ ] Set the longest decay that still clears completely.
+- [ ] Raise `SLIDER 8 DELAY` to break the trail into separate steps.
 
-## Recipe: Rainbow road
+## Patch: Spiral
 
-The big swirl, painted in every colour there is. This one is on the cover! Do **Start fresh** from Part 1 first.
+Zoom and rotation together, with a slow decay. Reset first (see **Pickup and reset**).
 
-| Before | After |
+| Input | Output |
 |---|---|
-| ![Before](guide/img/plain.jpg) | ![After](guide/img/rainbow.jpg) |
+| ![Input](guide/img/plain.jpg) | ![Output](guide/img/swirl.jpg) |
 
-![Controller settings for Recipe: Rainbow road](guide/img/controller-18-3.svg)
+![Controller settings for Spiral](guide/img/controller-17-3.svg)
 
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
-2. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
-3. **SLIDE** `SLIDER 4 SPIN` to two thirds up.
-4. **SLIDE** `SLIDER 6 RAINBOW` a little above the middle.
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
+2. **SLIDE** `SLIDER 3 Z` to 25%.
+3. **SLIDE** `SLIDER 4 ROTATE` to 67%.
+4. **TURN** `KNOB 5 BRIGHTNESS` to 11 o'clock.
 
-> **★ STRIPES**
+> **★ DIRECTION**
 >
-> The further `SLIDER 6 RAINBOW` is from the middle, the thinner the stripes.
+> `SLIDER 3 Z` above center makes the spiral converge on the middle. `SLIDER 4 ROTATE` below center reverses the rotation.
 
-**★ MISSION: Rainbow road**
+**★ TRY IT: Variations**
 
-- [ ] Make fat stripes, then thin ones.
-- [ ] Add `SLIDER 7 RAINBOW WOBBLE`. What changes?
+- [ ] Turn on `S4` and set the same rotation again.
+- [ ] Offset the center of rotation with `SLIDER 1 X`.
 
-## Recipe: Butterfly
+## Patch: Hue-cycling spiral
 
-Fold the picture both ways and it looks the same on every side. Do **Start fresh** from Part 1 first.
+The spiral without decay, with a hue offset on each pass. Reset first (see **Pickup and reset**).
 
-| Before | After |
+| Input | Output |
 |---|---|
-| ![Before](guide/img/plain.jpg) | ![After](guide/img/butterfly.jpg) |
+| ![Input](guide/img/plain.jpg) | ![Output](guide/img/rainbow.jpg) |
 
-![Controller settings for Recipe: Butterfly](guide/img/controller-19-3.svg)
+![Controller settings for Hue-cycling spiral](guide/img/controller-18-3.svg)
 
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
+2. **SLIDE** `SLIDER 3 Z` to 25%.
+3. **SLIDE** `SLIDER 4 ROTATE` to 67%.
+4. **SLIDE** `SLIDER 6 HUE OFFSET` to 60%.
+
+> **★ BAND WIDTH**
+>
+> The further `SLIDER 6 HUE OFFSET` is from center, the narrower the color bands.
+
+**★ TRY IT: Variations**
+
+- [ ] Add `SLIDER 7 HUE LFO` for uneven bands.
+- [ ] Raise `SLIDER 5 HUE MOD` to restrict the palette.
+
+## Patch: Four-way mirror
+
+Both mirrors with zoom and hue offset give a pattern that is symmetrical on both axes. Reset first (see **Pickup and reset**).
+
+| Input | Output |
+|---|---|
+| ![Input](guide/img/plain.jpg) | ![Output](guide/img/butterfly.jpg) |
+
+![Controller settings for Four-way mirror](guide/img/controller-19-3.svg)
+
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
 2. **TAP** `▶ PLAY` on.
 3. **TAP** `● REC` on.
-4. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
-5. **SLIDE** `SLIDER 6 RAINBOW` a little above the middle.
+4. **SLIDE** `SLIDER 3 Z` to 25%.
+5. **SLIDE** `SLIDER 6 HUE OFFSET` to 60%.
 
-> **★ LEVEL UP**
+> **★ ADD ROTATION**
 >
-> Move `SLIDER 4 SPIN` **very** slowly. The whole pattern folds and unfolds.
+> The mirror is applied before the rotation, so small `SLIDER 4 ROTATE` changes alter the whole pattern.
 
-**★ MISSION: Butterfly**
+**★ TRY IT: Variations**
 
-- [ ] Make a monster face.
-- [ ] Try it with only one fold on.
+- [ ] Use one mirror only.
+- [ ] Turn on `CYCLE` and move `SLIDER 1 X`.
 
-## Recipe: Flower
+## Patch: Radial copies
 
-Each copy turns a big step, and they land in a ring like petals. Do **Start fresh** from Part 1 first.
+A large rotation step with a slight zoom out places copies in a ring. Reset first (see **Pickup and reset**).
 
-| Before | After |
+| Input | Output |
 |---|---|
-| ![Before](guide/img/plain.jpg) | ![After](guide/img/spinM.jpg) |
+| ![Input](guide/img/plain.jpg) | ![Output](guide/img/spinM.jpg) |
 
-![Controller settings for Recipe: Flower](guide/img/controller-20-3.svg)
+![Controller settings for Radial copies](guide/img/controller-20-3.svg)
 
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
 2. **TAP** `M4` on.
-3. **SLIDE** `SLIDER 4 SPIN` to three quarters up.
-4. **SLIDE** `SLIDER 3 ZOOM` to three quarters up.
-5. **SLIDE** `SLIDER 6 RAINBOW` just above the middle.
+3. **SLIDE** `SLIDER 4 ROTATE` to 79%.
+4. **SLIDE** `SLIDER 3 Z` to 79%.
+5. **SLIDE** `SLIDER 6 HUE OFFSET` to 58%.
 
-> **★ COUNT THE PETALS**
+> **★ NUMBER OF COPIES**
 >
-> Tiny moves of `SLIDER 4 SPIN` change how many petals there are.
+> Copies per turn is 360° divided by the rotation step. This patch turns about 52° per pass, which gives about 7.
 
-**★ MISSION: Flower**
+**★ TRY IT: Variations**
 
-- [ ] Make a flower with 3 petals.
-- [ ] Make one with so many petals it's a wheel.
+- [ ] Set the step to 120° with `R4` for three copies.
+- [ ] Set `SLIDER 3 Z` to center for a closed ring.
 
-## Recipe: Neon
+## Patch: Sharpened edges
 
-Glowing lines like a sign at the fair. `KNOB 8 SHARP` draws a bright line round every edge. Do **Start fresh** from Part 1 first.
+Sharpening inside the loop turns hue bands into outlined contours. Reset first (see **Pickup and reset**).
 
-| Before | After |
+| Input | Output |
 |---|---|
-| ![Before](guide/img/plain.jpg) | ![After](guide/img/neon.jpg) |
+| ![Input](guide/img/plain.jpg) | ![Output](guide/img/neon.jpg) |
 
-![Controller settings for Recipe: Neon](guide/img/controller-21-3.svg)
+![Controller settings for Sharpened edges](guide/img/controller-21-3.svg)
 
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
-2. **SLIDE** `SLIDER 3 ZOOM` to a quarter of the way up.
-3. **SLIDE** `SLIDER 6 RAINBOW` just above the middle.
-4. **TURN** `KNOB 8 SHARP` to 11 o'clock.
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
+2. **SLIDE** `SLIDER 3 Z` to 25%.
+3. **SLIDE** `SLIDER 6 HUE OFFSET` to 58%.
+4. **TURN** `KNOB 8 SHARPEN` to 11 o'clock.
 
-> **★ TOO MUCH?**
+> **★ NOISE BUILD-UP**
 >
-> If the screen fills with noise, turn `KNOB 8 SHARP` down and tap `◀ TRACK`.
+> High `KNOB 8 SHARPEN` values amplify noise on each pass. Lower `KNOB 8 SHARPEN` and tap `◀ TRACK` to recover.
 
-**★ MISSION: Neon**
+**★ TRY IT: Variations**
 
-- [ ] Invent your own recipe. Write it here: ______________________
-- [ ] Give it a name: ______________________
+- [ ] Lower `KNOB 5 BRIGHTNESS` to keep the edges but limit the build-up.
+- [ ] Add `KNOB 6 TEMPORAL MIX` to soften the result.
 
-# Part 3: Dance to music
+# Part 3: Audio and video reactivity
 
-Let the music turn the knobs for you.
+Modulate any parameter from three audio bands or from input brightness.
 
-## Low, mid and high
+## Audio modulation
 
-auto waaave **listens**. It splits the sound into three teams, and each team has a button.
+The audio input is split into three bands. Each has its own amount for all 16 parameters.
 
-| Button | Team | Listen for |
+| Button | Band | Typical sources |
 | --- | --- | --- |
-| `◀◀ LOW` | low sounds | kick drum, bass, footsteps, BOOM |
-| `▶▶ MID` | middle sounds | voices, guitars, piano |
-| `■ HIGH` | high sounds | hi-hats, shakers, tss-tss-tss |
+| `◀◀ LOW` | low | kick drum, bass |
+| `▶▶ MID` | mid | vocals, guitar, keys |
+| `■ HIGH` | high | hi-hats, cymbals, snare noise |
 
-While a team's button is lit, the knobs change jobs. A knob now sets **how much that team pushes it**. Turn the button off and your knobs are normal again, but the music keeps pushing!
+While a band button is lit, knobs and sliders set the **modulation amount** for that band. When it is off they set the parameter again, and the modulation stays active.
 
-### Boom! Your first beat
+### Kick to brightness
 
 ![Knobs 1 and 5 and the LOW button](guide/img/controller-23-5.svg)
 
-1. **TURN** `KNOB 1 KEY` to 10 o'clock.
-2. **TURN** `KNOB 5 BRIGHT` to 9 o'clock. Short comet tails.
+1. **TURN** `KNOB 1 LUMA KEY` to 10 o'clock.
+2. **TURN** `KNOB 5 BRIGHTNESS` to 9 o'clock. This is the base value.
 3. **TAP** `◀◀ LOW` on.
-4. **TURN** `KNOB 5 BRIGHT` through the middle to wake it up, then to just before 1 o'clock.
-5. **TAP** `◀◀ LOW` off. Play something with a big kick drum!
+4. **TURN** `KNOB 5 BRIGHTNESS` through the center to pick up the amount, then to just before 1 o'clock.
+5. **TAP** `◀◀ LOW` off. Play audio with a clear kick drum.
 
-| Between kicks | BOOM! |
+| Between kicks | On the kick |
 |---|---|
-| ![Between kicks](guide/img/beatoff.jpg) | ![BOOM!](guide/img/beaton.jpg) |
+| ![Between kicks](guide/img/beatoff.jpg) | ![On the kick](guide/img/beaton.jpg) |
 
-> **★ WHY TURN IT DOWN FIRST?**
+> **★ BASE VALUE AND AMOUNT**
 >
-> The music pushes **from where the knob is**. Start low, so there's room to jump up.
+> Modulation is **added to the current value**, so leave room for the movement. Negative amounts push the other way.
 
-## More music tricks
+## Combining sources
 
-You can use all three teams at once, on any knob or slider.
+All three bands can modulate the same parameter. Their contributions are added.
 
-| Quiet | The kick spins it |
+| Low band quiet | Low band to rotate |
 |---|---|
-| ![Quiet](guide/img/spinoff.jpg) | ![The kick spins it](guide/img/spinon.jpg) |
+| ![Low band quiet](guide/img/spinoff.jpg) | ![Low band to rotate](guide/img/spinon.jpg) |
 
-- **Kick = spin:** `◀◀ LOW` on, `SLIDER 4 SPIN` up a bit, `◀◀ LOW` off.
-- **Hi-hat = sparkle:** `■ HIGH` on, `KNOB 8 SHARP` up a tiny bit, `■ HIGH` off.
-- **Voice = colour:** `▶▶ MID` on, `SLIDER 6 RAINBOW` up a bit, `▶▶ MID` off. Sing!
-- **Bass = zoom:** `◀◀ LOW` on, `SLIDER 3 ZOOM` down a bit, `◀◀ LOW` off.
+- **Low to rotate:** `◀◀ LOW` on, `SLIDER 4 ROTATE` slightly above center, `◀◀ LOW` off.
+- **High to sharpen:** `■ HIGH` on, `KNOB 8 SHARPEN` slightly up, `■ HIGH` off.
+- **Mid to hue offset:** `▶▶ MID` on, `SLIDER 6 HUE OFFSET` slightly above center, `▶▶ MID` off.
+- **Low to zoom:** `◀◀ LOW` on, `SLIDER 3 Z` slightly below center, `◀◀ LOW` off.
 
-> **★ WIGGLE BOTH WAYS**
+> **★ BIPOLAR MOVEMENT**
 >
-> Set `SLIDER 3 ZOOM` a bit **below** the middle. Then let the kick push it **up**. It swings back and forth over the middle.
+> Audio only pushes in one direction. For movement around zero, set the base value slightly negative and the amount positive.
 
-> **! IT'S GONE CRAZY!**
+> **! TOO MUCH MODULATION**
 >
-> Too much push. Light the team's button again and bring that knob back to zero: the middle for two-way ones, all the way left or down for one-way ones. Or tap `TRACK ▶` to clear everything.
+> Light the band button and return that control to zero: center for bipolar, fully left or down for unipolar. `TRACK ▶` clears all amounts along with everything else.
 
-### Let light push the picture
+### Video reactive mode
 
-Light `S8` and the knobs set how much **bright parts of the camera** push the picture. Turn `S8` off when you've set it. It works for everything except `SLIDER 8 DELAY`.
+With `S8` lit, controls set how much **input brightness** modulates each parameter, pixel by pixel. Turn `S8` off to edit the parameters again. The modulation stays active. `SLIDER 8 DELAY` has no video amount.
 
-**★ MISSION: DJ**
+**★ TRY IT: Exercises**
 
-- [ ] Make the picture jump on every kick.
-- [ ] Give each team its own job, all at once.
-- [ ] Use `S8` and `SLIDER 4 SPIN`, then wave a torch.
+- [ ] Set a video amount on `SLIDER 4 ROTATE` and move a light through the frame.
 
-# Part 4: Robot helpers
+# Part 4: Automation
 
-You've only got two hands. Get some robots to help.
+Record control movements as a loop, or generate them with the randomizer.
 
-## The looper
+## Motion looper
 
-The looper **remembers how you move the knobs** and plays it again and again. Your hands are free for something else!
+The motion looper records all knob and slider movements and plays them back as a loop.
 
 ![Button M8 and slider 4](guide/img/controller-26-2.svg)
 
-1. **TAP** `M8` on. It's recording!
-2. **SLIDE** Move a slider or knob. Move lots if you like.
-3. **TAP** `M8` off. The loop starts **right away**, from the beginning.
-4. **LOOK** The picture moves by itself!
+1. **TAP** `M8` on. Recording starts.
+2. **SLIDE** Move one or more controls.
+3. **TAP** `M8` off. The loop plays from its start immediately.
+4. **LOOK** The recorded movement repeats.
 
-- **How long?:** As long as you record, up to **30 seconds**. When it's full, it stops recording and starts looping by itself.
-- **Change one knob:** Turn a knob that's looping. When it wakes up, its loop is gone and your hand is in charge. The other knobs keep looping.
-- **Record again:** A new recording starts from what you see now and wipes **all** the old moves. You can't add on top.
-- **Stop everything:** `TRACK ▶` wipes the loop.
+- **Loop length:** The length of the recording, up to **30 seconds**. At 30 seconds, recording stops and the loop starts by itself.
+- **Overriding a control:** Move a looping control until it picks up. Its recorded motion is replaced by the new position. Other controls keep looping.
+- **Recording again:** A new recording starts from the current values and replaces the **whole** previous loop. There is no overdub.
+- **Clearing:** `TRACK ▶` clears the loop and resets all parameters.
 
-> **★ RECORD IN TIME**
+> **★ SYNCING TO MUSIC**
 >
-> Tap `M8` on a beat, count 8 beats, tap `M8` on the next beat. Now your loop fits the music.
+> There is no tempo sync. Start and stop the recording on the beat to get a loop with the right length.
 
-> **! IT DIDN'T RECORD?**
+> **! NOTHING WAS RECORDED**
 >
-> Were `S8`, `◀◀ LOW`, `▶▶ MID` or `■ HIGH` lit? The looper only hears knobs when they're all off. The knob may also have been asleep.
+> Movements are only recorded while `S8`, `◀◀ LOW`, `▶▶ MID` and `■ HIGH` are off. The control may also not have reached its pickup point.
 
-**★ MISSION: Looper**
+**★ TRY IT: Exercises**
 
-- [ ] Loop a slow spin with `SLIDER 4 SPIN`.
-- [ ] Loop four knobs in one recording.
+- [ ] Record a slow `SLIDER 4 ROTATE` sweep.
+- [ ] Record several controls in one pass.
 
-## The randomizer
+## Randomizer amounts
 
-A robot that turns the knobs for you. It jumps to surprise spots in a pattern that repeats every **8 seconds**.
+The randomizer is a step sequencer with random values. It offsets each parameter around its current value, in a pattern that repeats every **8 seconds**.
 
 ![LOW and MID lit, with sliders 4 and 6 raised](guide/img/controller-27-2.svg)
 
-1. **TAP** `◀◀ LOW` **and** `▶▶ MID`, so both are lit.
-2. **SLIDE** Pass `SLIDER 4 SPIN` through the middle, then push it away. Further means wilder.
-3. **SLIDE** Do the same with `SLIDER 6 RAINBOW`, or any knob you like.
-4. **TAP** `◀◀ LOW` and `▶▶ MID` off. Watch the robot play!
+1. **TAP** `◀◀ LOW` **and** `▶▶ MID` on. Controls now set the random amount per parameter.
+2. **SLIDE** `SLIDER 4 ROTATE` through the center, then away from it. Distance from center sets the amount.
+3. **SLIDE** Repeat for `SLIDER 6 HUE OFFSET` or any other control.
+4. **TAP** `◀◀ LOW` and `▶▶ MID` off. The controls set parameters again.
 
-| now | 1 second later | 2 seconds later | 3 seconds later |
+| 0 s | 1 s | 2 s | 3 s |
 |---|---|---|---|
-| ![now](guide/img/rnd1.jpg) | ![1 second later](guide/img/rnd2.jpg) | ![2 seconds later](guide/img/rnd3.jpg) | ![3 seconds later](guide/img/rnd4.jpg) |
+| ![0 s](guide/img/rnd1.jpg) | ![1 s](guide/img/rnd2.jpg) | ![2 s](guide/img/rnd3.jpg) | ![3 s](guide/img/rnd4.jpg) |
 
-> **★ YOU'RE STILL THE BOSS**
+> **★ THE KNOB STILL SETS THE BASE VALUE**
 >
-> The robot jumps around **wherever you put the knob**. Move the knob and the robot moves with it.
+> Random values are chosen around the current knob or loop value, and stay within the control's range. Range buttons also scale the random amount.
 
-### Turn it off
+### Turning it off
 
-For **one** knob: light `◀◀ LOW` and `▶▶ MID` and bring that knob back to zero (the middle, or all the way left or down). For **everything**: see **Train your robot**, or tap `TRACK ▶`, which wipes all your other settings too.
+**One parameter:** light `◀◀ LOW` and `▶▶ MID` and return its control to zero (center for bipolar, fully left or down for unipolar). **All parameters:** use the pattern knob (see **Randomizer settings**), or `TRACK ▶`, which also resets everything else.
 
-**★ MISSION: Robot boss**
+## Randomizer settings
 
-- [ ] Let the robot play three knobs at once.
-- [ ] Take one knob away from it again.
-
-## Train your robot
-
-Light `▶▶ MID` and `■ HIGH` together. Now three knobs are the robot's settings, and the rest do nothing.
+With `▶▶ MID` and `■ HIGH` lit, three knobs set the randomizer. Other controls have no effect in this mode.
 
 ![MID and HIGH lit, with knobs 1, 2 and 8 marked](guide/img/controller-28-2.svg)
 
-| Knob | What it sets | Left | Right |
-| --- | --- | --- | --- |
-| A `KNOB 1 KEY` | How often it moves | every 2 seconds | 4 times a second |
-| B `KNOB 2 MIX` | How it moves | jumps | slides smoothly |
-| C `KNOB 8 SHARP` | Which pattern | **robot off** | 127 patterns to pick from |
+| Knob | Setting | Fully left | Fully right | Default |
+| --- | --- | --- | --- | --- |
+| A `KNOB 1 LUMA KEY` | steps per 8 seconds: 4, 8, 16 or 32 | 4 | 32 | 16 |
+| B `KNOB 2 MIX` | glide between steps | instant | continuous | instant |
+| C `KNOB 8 SHARPEN` | pattern | **off** | pattern 127 | pattern 1 |
 
-`KNOB 1 KEY` has four settings: 4, 8, 16 or 32 moves in 8 seconds. It starts at 16. Turn `▶▶ MID` and `■ HIGH` off when you've finished.
-
-> **★ THE ROBOT'S OFF SWITCH**
+> **★ OFF SWITCH AND RECALL**
 >
-> Turn `KNOB 8 SHARP` **all the way left** and the robot stops. It remembers how wild each knob was, so turning `KNOB 8 SHARP` up brings it all back. The same spot always gives the same pattern.
+> `KNOB 8 SHARPEN` fully left turns the randomizer off and keeps the amounts. A given `KNOB 8 SHARPEN` position always gives the same pattern, so patterns can be recalled.
 
-> **! SETTINGS WON'T CHANGE?**
+> **! A SETTING DOESN'T CHANGE**
 >
-> Sleepy knobs again. Sweep the knob from all the way left to all the way right to wake it up.
+> Pickup applies here too. Sweep the knob from fully left to fully right.
 
-### Everybody together
+### Layering
 
-Loops, robot and music all work **at the same time, even on the same knob**. The loop moves the knob, the robot jumps around that spot, and the music pushes on top.
+All sources can act on the same parameter. They are applied in this order:
 
-**★ MISSION: The big show**
+| Order | Source | Effect |
+| --- | --- | --- |
+| 1 | knob or motion loop | sets the base value |
+| 2 | randomizer | picks a value around the base |
+| 3 | audio bands and input brightness | add modulation on top |
 
-- [ ] Cook a recipe from Part 2.
-- [ ] Loop `SLIDER 3 ZOOM` going slowly up and down.
-- [ ] Give the robot `SLIDER 6 RAINBOW`.
-- [ ] Give the kick drum `SLIDER 4 SPIN`.
-- [ ] Take a bow.
+**★ TRY IT: Exercise**
 
-## HELP! Fix-it page
+- [ ] Load a patch from Part 2, loop `SLIDER 3 Z`, randomize `SLIDER 6 HUE OFFSET`, and assign the low band to `SLIDER 4 ROTATE`.
 
-Something weird happening? Find it here.
+## Troubleshooting
 
-| What's wrong | Try this |
+| Symptom | Cause and fix |
 | --- | --- |
-| I'm totally lost | Do **Start fresh**: all lights off, `TRACK ▶` on and off, then `◀ TRACK`. |
-| A knob does nothing | It's asleep. Sweep it from one end to the other. Check that `◀◀ LOW`, `▶▶ MID`, `■ HIGH` and `S8` are off. |
-| No knob does anything | Is a button in the `◀◀ LOW` `▶▶ MID` `■ HIGH` row lit? Turn it off. Still nothing: get a grown-up to check the controller cable, then restart. |
-| I only see my camera | Turn `KNOB 1 KEY` up. The old picture needs dark places to show. |
-| The picture is frozen or one colour | Turn `KNOB 1 KEY` left, then tap `◀ TRACK`. |
-| Everything is too bright | Turn `KNOB 5 BRIGHT` left. Check `KNOB 8 SHARP` is off. |
-| Everything is black | Check the camera. Turn `KNOB 2 MIX` to the middle, because it goes black when it is far right. If `MARKER SET` is lit, turn it off. |
-| It flickers | Turn `KNOB 2 MIX` and `KNOB 6 SMEAR` to the middle or a little to the right. |
-| It moves by itself | That's a loop, the robot or the music. `TRACK ▶` stops all three. |
-| It doesn't hear my music | Turn the music up. Check you set a push with `◀◀ LOW`, `▶▶ MID` or `■ HIGH`. Then ask a grown-up to check the sound cable. Did someone press `)` on a keyboard? Restart auto waaave. |
-| `◀ TRACK` won't clear | Move any knob first, then tap until its light goes on. |
-| Trails are chunky or jumpy | Look at the lights next to sliders 1 to 4. R is very strong. |
-| Sliders are super strong with no lights on | Ghost mode (`R8`) was used. Restart auto waaave. |
-| It's slow, or a lightning bolt shows | Not enough power. Get a grown-up and show them **For grown-ups**. |
+| Unknown state | Do a **full reset**: all buttons off, `TRACK ▶` on and off, then `◀ TRACK`. |
+| One control has no effect | It hasn't reached its pickup point. Sweep the full range. |
+| No control changes the picture | `◀◀ LOW`, `▶▶ MID`, `■ HIGH` or `S8` is lit, so controls are setting amounts. If they are off, check the controller's USB cable and restart the app. |
+| Only the input is visible | Raise `KNOB 1 LUMA KEY` or turn `KNOB 2 MIX` right. The luma key needs dark areas in the input. |
+| Output frozen or a solid color | Lower `KNOB 1 LUMA KEY`, then tap `◀ TRACK`. |
+| Output too bright | Lower `KNOB 5 BRIGHTNESS` and `KNOB 8 SHARPEN`. |
+| Output is black | Check the video source. Return `KNOB 2 MIX` to center. Turn off `MARKER SET`. |
+| Strobing | `KNOB 2 MIX` or `KNOB 6 TEMPORAL MIX` is negative. Return it to center or slightly right. |
+| Parameters move by themselves | A motion loop, the randomizer or audio modulation is active. `TRACK ▶` stops all three. |
+| No response to audio | Check the input level and the recording device, and that an amount is set. If `)` was pressed on a keyboard, restart the app. |
+| `◀ TRACK` doesn't work | Move any other control, then tap until the button lights. |
+| Movement is too coarse | A range button is lit. R is ×10. |
+| Ranges too wide with no range button lit | Feedforward (`R8`) was used. Restart the app. |
+| Low frame rate, or a lightning bolt on screen | The Pi is short of power. See **Setup**. |
 
-## For grown-ups
+## Setup
 
-| Topic | What to know |
+| Topic | Details |
 | --- | --- |
-| Hardware | Raspberry Pi 3B, a USB camera or USB video capture stick, a Korg nanoKONTROL2 and an HDMI screen. Connect everything before the power. |
-| Power | Use a good 5.1 V, 2.5 A supply. Phone chargers are often too weak, which halves the Pi's speed. `vcgencmd get_throttled` prints `throttled=0x0` when power has been fine since it started. |
-| Controller setup | The knobs must send MIDI CC 16–23 and the **sliders CC 120–127**. The buttons use Korg's usual CC numbers, but must be set to **toggle** (127, then 0). Change these with Korg's Kontrol Editor. The program uses the first MIDI device it finds at startup. |
-| Sound | It listens to the Pi's **default recording device**. The headphone jack on a Pi 3B is output only, so you need a USB sound card or a capture stick with sound. auto waaave plays no sound itself. |
-| Starting and stopping | If the Pi is set up to start it, it opens by itself. Esc on a keyboard closes it. To start it by hand, run `make run` in the `AUTO_WAAAVE_4_5` folder. Shut the Pi down with `sudo shutdown -h now` before unplugging it. |
-| What is saved | Nothing. Loops and settings are gone after a restart. |
-| Known quirks | The `▶▶ MID` push on `SLIDER 1 SIDEWAYS` follows low sounds, not middle ones. Ghost mode's stronger ranges last until a restart. Three marker buttons each do two jobs. |
+| Hardware | Raspberry Pi 3B, USB camera or USB video capture device, Korg nanoKONTROL2, HDMI display. Connect everything before power. |
+| Power | Use a 5.1 V, 2.5 A supply. Undervoltage halves the processor speed. `vcgencmd get_throttled` prints `throttled=0x0` if there has been none since boot. |
+| MIDI | Knobs send CC 16–23 and **sliders CC 120–127**. Buttons use Korg's default CC numbers in **toggle** mode (127, then 0). Configure this in Korg Kontrol Editor. The app opens the first MIDI device found at startup. |
+| Audio input | The system's **default recording device**. The Pi 3B has no audio input, so use a USB sound card or a capture device with audio. The app has no audio output. |
+| Start and stop | If the Pi is configured to start the app, it runs at boot. Esc on a keyboard quits. To start it by hand, run `make run` in `AUTO_WAAAVE_4_5`. Shut down with `sudo shutdown -h now`. |
+| Storage | Settings, amounts and loops are not saved. They are lost when the app closes. |
+| Processing | 640x480 internally, 720x480 output, 30 fps. |
+| Known issues | The `▶▶ MID` amount on `SLIDER 1 X` follows the low band. Feedforward's wider ranges persist until a restart. Each MARKER button switches two functions. |
 
-auto_waaave was made by [Andrei Jay](https://andreijaycreativecoding.com/AUTO-WAAAVE-MANUAL). The looper that starts right away and the randomizer are new in this version.
+auto_waaave was created by [Andrei Jay](https://andreijaycreativecoding.com/AUTO-WAAAVE-MANUAL). This fork adds the randomizer, reworks the motion looper and pickup, and renders faster.
 
 ## Keyboard and code settings
 
-### With a keyboard
+### Keyboard
 
-Keys add to what the knobs do. Hold them down, because each press is a tiny step. `!` resets the keyboard changes (not `;` and `'`) and clears the picture.
+Keys offset the parameters, on top of the knobs. Steps are small, so hold the key down. `!` resets the keyboard offsets (except `;` and `'`) and clears the delay line.
 
-| Keys | Change | Keys | Change |
+| Keys | Parameter | Keys | Parameter |
 | --- | --- | --- | --- |
-| `k` `,` | key | `s` `x` | sideways |
-| `j` `m` | mix | `d` `c` | up-down |
-| `f` `v` | hue | `a` `z` | zoom |
-| `g` `b` | colour | `q` `w` | spin |
-| `h` `n` | bright | `e` `r` | fewer colours |
-| `o` `p` | smear | `t` `y` | rainbow |
-| `;` `'` | smear boost | `u` `i` | rainbow wobble |
-| `l` `.` | sharp | `[` `]` | delay |
-| `1` | clear the picture | `5` `6` | fold top-bottom, left-right |
-| `2` `3` `4` | flip brightness, colour, colour strength | `7` | magic door |
+| `k` `,` | luma key | `s` `x` | X displace |
+| `j` `m` | mix | `d` `c` | Y displace |
+| `f` `v` | hue | `a` `z` | Z displace |
+| `g` `b` | saturation | `q` `w` | rotate |
+| `h` `n` | brightness | `e` `r` | hue mod |
+| `o` `p` | temporal mix | `t` `y` | hue offset |
+| `;` `'` | temporal resonance | `u` `i` | hue LFO |
+| `l` `.` | sharpen | `[` `]` | delay |
+| `1` | clear the delay line | `5` `6` | vertical, horizontal mirror |
+| `2` `3` `4` | brightness, hue, saturation invert | `7` | toroidal wrap |
 
-> **! DON'T PRESS )**
+> **! AVOID THE ) KEY**
 >
-> It changes how loud the program thinks the sound is, and the music almost stops pushing the picture. Only a restart fixes it.
+> It normalizes audio levels to 0 to 1, but the app still divides them by 200. Audio modulation drops to almost nothing until the app is restarted.
 
-### Settings in the code
+### Compile-time settings
 
-These need a change in `AUTO_WAAAVE_4_5/src` and then `make` on the Pi. Nobody has tried them on a Pi with this version, so keep a copy of the working one.
+Edit these in `AUTO_WAAAVE_4_5/src`, then run `make` on the Pi. They are untested on the Pi in this version, so keep a copy of the working build.
 
-| Setting | Where | What it does |
+| Setting | Where | Effect |
 | --- | --- | --- |
-| Delay length | `framebufferLength` in `ofApp.cpp` | How many pictures are remembered, 30 for each second. More uses more memory, so lower the resolution first. |
-| Lower resolution | `scaleswitch=0`, `width=320` **and** `height=240` in `ofApp.cpp` | A blockier picture that leaves room for `framebufferLength=120`, a 4-second delay. Change all three, or the picture is squeezed into a corner. `MARKER ▶` no longer crops. |
-| Output size | `settings.setSize` in `main.cpp` | The size sent to the screen, 720x480 now. It should match the Pi's HDMI mode. The picture itself is still made at 640x480, so bigger isn't sharper. |
+| Delay length | `framebufferLength` in `ofApp.cpp` | Number of stored frames, 30 per second. Longer delays use more GPU memory, so lower the resolution first. |
+| Internal resolution | `scaleswitch=0`, `width=320` **and** `height=240` in `ofApp.cpp` | Leaves memory for `framebufferLength=120`, a 4-second delay. Change all three, or the input only fills a quarter of the frame. HD aspect no longer works. |
+| Output size | `settings.setSize` in `main.cpp` | Should match the Pi's HDMI mode. Internal resolution stays at 640x480, so a larger output adds no detail. |
 
-## Cheat sheet: knobs
+## Knobs and sliders
 
-| Control | Real name | MIDI CC | Off at | Range |
-| --- | --- | --- | --- | --- |
-| `KNOB 1 KEY` | Luma key | 16 | left |  |
-| `KNOB 2 MIX` | Mix | 17 | middle |  |
-| `KNOB 3 HUE` | Hue | 18 | middle |  |
-| `KNOB 4 COLOUR` | Saturation | 19 | middle |  |
-| `KNOB 5 BRIGHT` | Brightness | 20 | middle |  |
-| `KNOB 6 SMEAR` | Temporal filter mix | 21 | middle |  |
-| `KNOB 7 SMEAR BOOST` | Temporal filter resonance | 22 | left |  |
-| `KNOB 8 SHARP` | Sharpen | 23 | left |  |
-| `SLIDER 1 SIDEWAYS` | X displace | 120 | middle | S ×2, M ×5, R ×10 |
-| `SLIDER 2 UP-DOWN` | Y displace | 121 | middle | S ×2, M ×5, R ×10 |
-| `SLIDER 3 ZOOM` | Z displace | 122 | middle | S ×2, M ×5, R ×10 |
-| `SLIDER 4 SPIN` | Rotate | 123 | middle | S ×2, M ×5, R ×10 |
-| `SLIDER 5 FEWER COLOURS` | Hue mod | 124 | down | full, S ½, M ⅓, R ¼ |
-| `SLIDER 6 RAINBOW` | Hue offset | 125 | middle | S ×2, M ×4, R ×8 |
-| `SLIDER 7 RAINBOW WOBBLE` | Hue LFO | 126 | middle | S ×2, M ×4, R ×8 |
-| `SLIDER 8 DELAY` | Delay | 127 | down | up to 2 seconds |
+| Control | Parameter | CC | Zero | Range | S, M, R |
+| --- | --- | --- | --- | --- | --- |
+| `KNOB 1 LUMA KEY` | Luma key threshold | 16 | left | 0 to 1 |  |
+| `KNOB 2 MIX` | Mix | 17 | center | -2 to 2 |  |
+| `KNOB 3 HUE` | Hue multiplier | 18 | center | 0.75 to 1.25 |  |
+| `KNOB 4 SATURATION` | Saturation multiplier | 19 | center | 0.8 to 1.2 |  |
+| `KNOB 5 BRIGHTNESS` | Brightness multiplier | 20 | center | 0.8 to 1.2 |  |
+| `KNOB 6 TEMPORAL MIX` | Temporal filter mix | 21 | center | -1.1 to 1.1 |  |
+| `KNOB 7 TEMPORAL RES` | Temporal filter resonance | 22 | left | 0 to 1 |  |
+| `KNOB 8 SHARPEN` | Sharpen | 23 | left | 0 to 0.5 |  |
+| `SLIDER 1 X` | X displace | 120 | center | ±1% of width | ×2, ×5, ×10 |
+| `SLIDER 2 Y` | Y displace | 121 | center | ±1% of height | ×2, ×5, ×10 |
+| `SLIDER 3 Z` | Z displace (zoom) | 122 | center | 0.95 to 1.05 | ×2, ×5, ×10 |
+| `SLIDER 4 ROTATE` | Rotate | 123 | center | ±18° | ×2, ×5, ×10 |
+| `SLIDER 5 HUE MOD` | Hue mod | 124 | down | 0 to 4 | ×½, ×⅓, ×¼ |
+| `SLIDER 6 HUE OFFSET` | Hue offset | 125 | center | ±0.25 (90°) | ×2, ×4, ×8 |
+| `SLIDER 7 HUE LFO` | Hue LFO | 126 | center | ±0.25 | ×2, ×4, ×8 |
+| `SLIDER 8 DELAY` | Delay | 127 | down | 0 to 59 frames |  |
 
-### Where the knob points
+Ranges are for feedback mode. The S, M and R buttons next to sliders 1 to 7 send CC 32–38, 48–54 and 64–70.
+
+### Knob positions
 
 | O'clock | 9 | 10 | 11 | 12 | 1 | 2 | 3 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | MIDI value | 21 | 35 | 49 | 64 | 78 | 92 | 106 |
 
-S, M and R next to sliders 1 to 7 are CC 32–38, 48–54 and 64–70.
+## Buttons
 
-## Cheat sheet: buttons
+![The mode buttons are lit](guide/img/controller-33-1.svg)
 
-![The buttons that change modes are lit](guide/img/controller-33-1.svg)
-
-| Button | Does | MIDI CC |
+| Button | Function | CC |
 | --- | --- | --- |
-| `◀◀ LOW` | knobs set the push from low sounds | 43 |
-| `▶▶ MID` | knobs set the push from middle sounds | 44 |
-| `■ HIGH` | knobs set the push from high sounds | 42 |
-| `◀◀ LOW` + `▶▶ MID` | knobs set how wild the **randomizer** is | 43 + 44 |
-| `▶▶ MID` + `■ HIGH` | **randomizer** settings: `KNOB 1 KEY` speed, `KNOB 2 MIX` jump or slide, `KNOB 8 SHARP` pattern, left is off | 44 + 42 |
-| `◀◀ LOW` + `■ HIGH` | nothing special: the last one you lit wins. The same goes for all three | 43 + 42 |
-| `S8` | knobs set the push from bright parts of the camera | 39 |
-| `M8` | **looper**: on records, off plays the loop | 55 |
-| `R8` | ghost mode (feedforward) | 71 |
-| `▶ PLAY` | fold left to right | 41 |
-| `● REC` | fold top to bottom | 45 |
-| `CYCLE` | magic door (toroid wrap) | 46 |
-| `MARKER SET` | flip brightness **and** make `KNOB 1 KEY` work on bright places | 60 |
-| `◀ MARKER` | flip colour strength **and** mirror the edges | 61 |
-| `MARKER ▶` | flip colour **and** crop a widescreen camera to fit | 62 |
-| `◀ TRACK` | clear the picture | 58 |
-| `TRACK ▶` | reset knobs, music, loop and randomizer. Lit buttons stay on | 59 |
-
-> **★ THREE LAYERS**
->
-> **Knob or loop** says where a control is. The **randomizer** jumps around that spot. **Music and light** push on top.
+| `◀◀ LOW` | controls set low band amounts | 43 |
+| `▶▶ MID` | controls set mid band amounts | 44 |
+| `■ HIGH` | controls set high band amounts | 42 |
+| `◀◀ LOW` + `▶▶ MID` | controls set **randomizer** amounts | 43, 44 |
+| `▶▶ MID` + `■ HIGH` | **randomizer** settings: `KNOB 1 LUMA KEY` steps, `KNOB 2 MIX` glide, `KNOB 8 SHARPEN` pattern or off | 44, 42 |
+| `◀◀ LOW` + `■ HIGH` | no combined function: the last one lit applies. Same for all three | 43, 42 |
+| `S8` | controls set video reactive amounts | 39 |
+| `M8` | **motion looper**: on records, off plays | 55 |
+| `R8` | feedforward | 71 |
+| `▶ PLAY` | horizontal mirror | 41 |
+| `● REC` | vertical mirror | 45 |
+| `CYCLE` | toroidal wrap | 46 |
+| `MARKER SET` | brightness invert **and** luma key invert | 60 |
+| `◀ MARKER` | saturation invert **and** mirror wrap | 61 |
+| `MARKER ▶` | hue invert **and** HD aspect | 62 |
+| `◀ TRACK` | clear the delay line | 58 |
+| `TRACK ▶` | reset parameters, amounts, loop and randomizer. Toggles are unchanged | 59 |
