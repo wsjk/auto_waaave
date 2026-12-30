@@ -36,7 +36,7 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 
 ## Controls and guide
 
-The control map with MIDI CC numbers is the cheat sheet at the end of [docs/auto-waaave-guide.md](docs/auto-waaave-guide.md).
+The control map with MIDI CC numbers is in the reference tables at the end of [docs/auto-waaave-guide.md](docs/auto-waaave-guide.md).
 When a control changes, edit `docs/guide/content.py` and run `docs/guide/make_guide.py` (needs Google Chrome). It writes the
 Markdown, HTML and PDF guides, and stops if a page is too long for the PDF. Do not edit those three by hand.
 

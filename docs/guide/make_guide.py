@@ -74,6 +74,7 @@ def controller(marks=(), lit=(), at=None, labels=False):
         for n in range(8):
             x = 222 + n * 67 + 40
             o.append(f'<text x="{x}" y="-8" font-size="16" font-weight="bold" fill="#ff6a1a" text-anchor="middle">{n + 1}</text>')
+    badges = []                         # drawn last, so that no outline covers them
     for number, name, kind in marks:
         colour = KINDS[kind]
         if name in KNOB_AT:
@@ -88,9 +89,9 @@ def controller(marks=(), lit=(), at=None, labels=False):
             x, y, w, h = BUTTON_AT[name]
             o.append(f'<rect x="{x - 4}" y="{y - 4}" width="{w + 8}" height="{h + 8}" rx="7" fill="none" stroke="{colour}" stroke-width="4"/>')
             bx, by = (x - 11, y + h / 2) if x > 210 else (x + w / 2, y - 12)      # left of S, M and R
-        o.append(f'<circle cx="{bx}" cy="{by}" r="11" fill="{colour}" stroke="#fff" stroke-width="2"/>'
+        badges.append(f'<circle cx="{bx}" cy="{by}" r="11" fill="{colour}" stroke="#fff" stroke-width="2"/>'
                  f'<text x="{bx}" y="{by + 5}" font-size="14" font-weight="bold" fill="#fff" text-anchor="middle">{number}</text>')
-    return "".join(o) + "</svg>"
+    return "".join(o + badges) + "</svg>"
 
 
 # ---- text ------------------------------------------------------------------
@@ -147,10 +148,10 @@ def block(b, page, count):
         sign = {"tip": "★", "oops": "!"}[kind]
         return (f'<div class="box {kind}"><h4>{sign} {to_html(a[0])}</h4><p>{to_html(a[1])}</p></div>',
                 f"> **{sign} {to_md(a[0])}**\n>\n> {to_md(a[1])}")
-    if kind == "mission":
+    if kind == "try":
         items = "".join(f"<li>{to_html(t)}</li>" for t in a[1])
-        return (f'<div class="box mission"><h4>★ MISSION: {to_html(a[0])}</h4><ul>{items}</ul></div>',
-                f"**★ MISSION: {to_md(a[0])}**\n\n" + "\n".join(f"- [ ] {to_md(t)}" for t in a[1]))
+        return (f'<div class="box mission"><h4>★ TRY IT: {to_html(a[0])}</h4><ul>{items}</ul></div>',
+                f"**★ TRY IT: {to_md(a[0])}**\n\n" + "\n".join(f"- [ ] {to_md(t)}" for t in a[1]))
     if kind == "cards":
         items = "".join(f"<div><h4>{to_html(t)}</h4><p>{to_html(x)}</p></div>" for t, x in a[0])
         return f'<div class="cards">{items}</div>', "\n".join(f"- **{to_md(t)}:** {to_md(x)}" for t, x in a[0])
@@ -211,17 +212,17 @@ def build():
         old.unlink()
     pages, md = [], [f"# {TITLE}", SUBTITLE,
                      "Also as [PDF](auto-waaave-guide.pdf) to print and [web page](auto-waaave-guide.html) to download and open.",
-                     "![A rainbow swirl](guide/img/rainbow.jpg)"]
+                     "![Hue-cycling feedback spiral](guide/img/rainbow.jpg)"]
     cover = block(("pictures", [("rainbow", "")]), 0, 0)[0]
-    pages.append(f'<section class="page cover"><h1>{TITLE}</h1><p>{SUBTITLE}</p>{cover}<p>This book belongs to: ____________________</p>'
-                 "<small>For auto_waaave 4.5 with a Korg nanoKONTROL2. Every picture was made by the real program.</small></section>")
+    pages.append(f'<section class="page cover"><h1>{TITLE}</h1><p>{SUBTITLE}</p>{cover}'
+                 "<small>For auto_waaave 4.5 with a Korg nanoKONTROL2. Pictures were rendered by the app from a test scene.</small></section>")
     for number, page in enumerate(PAGES, 2):
         part = PARTS[page["part"]]
         style = f'style="--part:{part["colour"]}"'
         if "will" in page:
             items = "".join(f"<li>{to_html(t)}</li>" for t in page["will"])
             pages.append(f'<section class="page part" {style}><small>{part["label"]}</small><h2>{page["title"]}</h2><p>{to_html(page["intro"])}</p>'
-                         f'<div class="will"><h4>IN THIS PART YOU WILL…</h4><ul>{items}</ul></div></section>')
+                         f'<div class="will"><h4>IN THIS PART</h4><ul>{items}</ul></div></section>')
             md += [f'# {part["label"].capitalize()}: {page["title"]}', to_md(page["intro"])]
             continue
         made = [block(b, number, i) for i, b in enumerate(page["blocks"], 1)]

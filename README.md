@@ -3,7 +3,7 @@ audio reactive version of waaave_pool
 
 ## How to use it
 
-An illustrated guide for beginners, with recipes, music, the looper, the randomizer and a cheat sheet:
+An illustrated guide to the controls, with example patches, audio reactivity, the motion looper, the randomizer and reference tables:
 
 - [Read it here](docs/auto-waaave-guide.md)
 - [PDF](docs/auto-waaave-guide.pdf), to print
