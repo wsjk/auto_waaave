@@ -34,25 +34,11 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 - Every full-screen pass costs a few ms of the 33 ms per frame on the Pi. Add work to an existing pass instead.
 - Branch `optimize` (PR #6) does not compile and breaks audio reactivity. Do not merge it.
 
-## Controls (Korg nanoKONTROL2, MIDI CC numbers)
+## Controls and guide
 
-Knobs 16-23: luma key, mix, hue, saturation, brightness, temporal mix, temporal resonance, sharpen.
-Sliders 120-127: x, y, z, rotate, hue mod, hue offset, hue LFO, delay.
+The control map with MIDI CC numbers is the cheat sheet at the end of [docs/auto-waaave-guide.md](docs/auto-waaave-guide.md).
+When a control changes, edit `docs/guide/content.py` and run `docs/guide/make_guide.py` (needs Google Chrome). It writes the
+Markdown, HTML and PDF guides, and stops if a page is too long for the PDF. Do not edit those three by hand.
 
-| Button | Does |
-|---|---|
-| 32-38, 48-54, 64-70 (S, M, R under sliders 1-7) | range of that slider: x2, x5, x10 for 1-4, and x2, x4, x8 for 6-7. Slider 5 is widest with none lit |
-| 39 | knobs set video reactive amounts |
-| 55 | looper: on records, off plays the recording from its start |
-| 71 | feedforward: the delay line keeps the input instead of the output |
-| 43, 44, 42 | knobs set how much low, mid or high audio drives each parameter |
-| 43 + 44 | knobs set how random each parameter is |
-| 44 + 42 | randomizer settings: 16 steps, 17 slide, 23 pattern (fully left is off) |
-| 46 | toroid wrap |
-| 41, 45 | horizontal, vertical mirror |
-| 58, 59 | clear the picture, reset all parameters |
-| 60 | luma key invert **and** brightness invert |
-| 61 | mirror wrap **and** saturation invert |
-| 62 | hue invert **and** HD crop |
-
-The buttons are toggles: 127 when lit, 0 when not.
+The pictures in `docs/guide/img/` were rendered once with the real app code and a drawn test scene. A change that alters the picture
+makes them out of date.
