@@ -889,21 +889,20 @@ void ofApp::inputSetup(){
 void ofApp::openVideoSource(bool next){
     //a new grabber, because the old one never looks for devices again
     cam1=ofVideoGrabber();
-    const vector<ofVideoDevice> sources=videoSources(cam1.listDevices());
+    videoDevices=videoSources(cam1.listDevices());
+    const vector<ofVideoDevice>& sources=videoDevices;
     const int count=sources.size();
     int first=0;
     for(int i=0;i<count;i++){
         if(next && sources[i].hardwareName==videoSource){first=i+1;}
     }
     videoSource="";
-    videoSourceName="";
     for(int i=0;i<count && videoSource.empty();i++){
         const ofVideoDevice& source=sources[(first+i)%count];
         cam1.setDesiredFrameRate(30);
         cam1.setDeviceID(source.id);
         if(cam1.initGrabber(width,height)){
             videoSource=source.hardwareName;
-            videoSourceName=source.deviceName;
             cout<<"video source: "<<source.deviceName<<" "<<videoSource<<endl;
         }
         else{cam1=ofVideoGrabber();}
@@ -916,7 +915,7 @@ void ofApp::openAudioSource(){
     ofSoundStream& stream=fft.fft.stream;
     stream.close();
     audioSource="";
-    for(const ofSoundDevice& source:audioSources(stream.getDeviceList(),videoSourceName)){
+    for(const ofSoundDevice& source:audioSources(stream.getDeviceList(),videoDevices)){
         //the rest is what ofxFft uses
         ofSoundStreamSettings settings;
         settings.setInDevice(source);
@@ -933,6 +932,12 @@ void ofApp::openAudioSource(){
         stream.close();
     }
     cout<<"audio source: none found"<<endl;
+}
+//--------------------------------------------------------------
+//next video source, and the best audio source of what is plugged in now
+void ofApp::switchSource(){
+    openVideoSource(true);
+    openAudioSource();
 }
 //--------------------------------------------------------------
 void ofApp::keyPressed(int key) {
@@ -1020,7 +1025,7 @@ void ofApp::keyPressed(int key) {
     if(key=='6'){horizontalMirror=!horizontalMirror;}
     
     if(key=='7'){toroidSwitch=!toroidSwitch;}
-    if(key=='8'){openVideoSource(true);}
+    if(key=='8'){switchSource();}
     
     if (key == '-') {y_skew += .01;}
     if (key == '=') {y_skew -= .01;}
@@ -1426,7 +1431,7 @@ void ofApp::midibiz(){
                 if(message.control==58){
                     if(message.value==127){
                         //low and high together have no other meaning
-                        if(bandButtons==5){openVideoSource(true);}
+                        if(bandButtons==5){switchSource();}
                         if(clear_switch==0){
                             clear_switch=1;
                             //clear the framebuffer if thats whats up

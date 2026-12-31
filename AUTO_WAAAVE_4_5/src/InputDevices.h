@@ -46,14 +46,18 @@ inline std::vector<ofVideoDevice> videoSources(std::vector<ofVideoDevice> found)
     return found;
 }
 
-// Microphones and sound cards first, then webcams, then the sound of the video source itself, which is
-// often silent. "default" is an alias for one of the others, so it comes last.
-inline std::vector<ofSoundDevice> audioSources(std::vector<ofSoundDevice> found, const std::string& videoName) {
-    const std::string card = videoName.substr(0, videoName.find(':'));   // "USB Video: USB Video"
+// Microphones and sound cards first, then webcams, then the sound of capture devices, which is often
+// silent. This does not depend on which video source is open, so switching video keeps the microphone.
+// "default" is an alias for one of the others, so it comes last.
+inline std::vector<ofSoundDevice> audioSources(std::vector<ofSoundDevice> found, const std::vector<ofVideoDevice>& videos) {
     auto rank = [&](const ofSoundDevice& d) {
         if (d.name == "default") return 3;
-        if (!card.empty() && d.name.find(card) != std::string::npos) return 2;
-        return isWebcam(d.name) ? 1 : 0;
+        if (isWebcam(d.name)) return 1;
+        for (const ofVideoDevice& v : videos) {
+            const std::string card = v.deviceName.substr(0, v.deviceName.find(':'));   // "USB Video: USB Video"
+            if (!card.empty() && d.name.find(card) != std::string::npos) return 2;
+        }
+        return 0;
     };
     found.erase(std::remove_if(found.begin(), found.end(), [](const ofSoundDevice& d) { return d.inputChannels == 0; }),
                 found.end());

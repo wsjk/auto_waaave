@@ -57,8 +57,9 @@ public:
     void openVideoSource(bool next);
     ofVideoGrabber cam1;
     std::string videoSource; //< device that cam1 has open, empty if none
-    std::string videoSourceName;
+    std::vector<ofVideoDevice> videoDevices; //< all that were found
     void openAudioSource();
+    void switchSource();
     std::string audioSource; //< name of the audio input, empty if none
     
     void p_lockClear();
