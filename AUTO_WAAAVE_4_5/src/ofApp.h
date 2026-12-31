@@ -54,7 +54,12 @@ public:
     
     void inputSetup();
     void inputUpdate();
+    void openVideoSource(bool next);
     ofVideoGrabber cam1;
+    std::string videoSource; //< device that cam1 has open, empty if none
+    std::string videoSourceName;
+    void openAudioSource();
+    std::string audioSource; //< name of the audio input, empty if none
     
     void p_lockClear();
     void p_lockUpdate();

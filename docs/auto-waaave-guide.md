@@ -617,9 +617,10 @@ All sources can act on the same parameter. They are applied in this order:
 | Output frozen or a solid color | Lower `KNOB 1 LUMA KEY`, then tap `◀ TRACK`. |
 | Output too bright | Lower `KNOB 5 BRIGHTNESS` and `KNOB 8 SHARPEN`. |
 | Output is black | Check the video source. Return `KNOB 2 MIX` to center. Turn off `MARKER SET`. |
+| Wrong camera, or color bars | Switch the video source, see **Setup**. Color bars usually mean the capture stick has no HDMI signal. |
 | Strobing | `KNOB 2 MIX` or `KNOB 6 TEMPORAL MIX` is negative. Return it to center or slightly right. |
 | Parameters move by themselves | A motion loop, the randomizer or audio modulation is active. `TRACK ▶` stops all three. |
-| No response to audio | Check the input level and the recording device, and that an amount is set. If `)` was pressed on a keyboard, restart the app. |
+| No response to audio | Check the input level and the audio input (see **Setup**), and that an amount is set. If `)` was pressed on a keyboard, restart the app. |
 | `◀ TRACK` doesn't work | Move any other control, then tap until the button lights. |
 | Movement is too coarse | A range button is lit. R is ×10. |
 | Ranges too wide with no range button lit | Feedforward (`R8`) was used. Restart the app. |
@@ -630,9 +631,10 @@ All sources can act on the same parameter. They are applied in this order:
 | Topic | Details |
 | --- | --- |
 | Hardware | Raspberry Pi 3B, USB camera or USB video capture device, Korg nanoKONTROL2, HDMI display. Connect everything before power. |
+| Video source | At startup the app opens a capture device if there is one, otherwise a webcam, in any USB port. To switch to the next source, press `8` on a keyboard, or light `◀◀ LOW` and `■ HIGH` and tap `◀ TRACK`. This also finds devices plugged in later. |
 | Power | Use a 5.1 V, 2.5 A supply. Undervoltage halves the processor speed. `vcgencmd get_throttled` prints `throttled=0x0` if there has been none since boot. |
 | MIDI | Knobs send CC 16–23 and **sliders CC 120–127**. Buttons use Korg's default CC numbers in **toggle** mode (127, then 0). Configure this in Korg Kontrol Editor. The app opens the first MIDI device found at startup. |
-| Audio input | The system's **default recording device**. The Pi 3B has no audio input, so use a USB sound card or a capture device with audio. The app has no audio output. |
+| Audio input | Chosen at startup: a USB sound card or microphone if there is one, otherwise a webcam's microphone, otherwise the sound of the capture device. A webcam can supply only the sound while the picture comes from HDMI. The app has no audio output. |
 | Start and stop | If the Pi is configured to start the app, it runs at boot. Esc on a keyboard quits. To start it by hand, run `make run` in `AUTO_WAAAVE_4_5`. Shut down with `sudo shutdown -h now`. |
 | Storage | Settings, amounts and loops are not saved. They are lost when the app closes. |
 | Processing | 640x480 internally, 720x480 output, 30 fps. |
@@ -658,6 +660,7 @@ Keys offset the parameters, on top of the knobs. Steps are small, so hold the ke
 | `l` `.` | sharpen | `[` `]` | delay |
 | `1` | clear the delay line | `5` `6` | vertical, horizontal mirror |
 | `2` `3` `4` | brightness, hue, saturation invert | `7` | toroidal wrap |
+| `8` | next video source |  |  |
 
 > **! AVOID THE ) KEY**
 >
@@ -713,7 +716,7 @@ Ranges are for feedback mode. The S, M and R buttons next to sliders 1 to 7 send
 | `■ HIGH` | controls set high band amounts | 42 |
 | `◀◀ LOW` + `▶▶ MID` | controls set **randomizer** amounts | 43, 44 |
 | `▶▶ MID` + `■ HIGH` | **randomizer** settings: `KNOB 1 LUMA KEY` steps, `KNOB 2 MIX` glide, `KNOB 8 SHARPEN` pattern or off | 44, 42 |
-| `◀◀ LOW` + `■ HIGH` | no combined function: the last one lit applies. Same for all three | 43, 42 |
+| `◀◀ LOW` + `■ HIGH` | no amounts of its own: the last one lit applies. `◀ TRACK` also switches to the next video source | 43, 42 |
 | `S8` | controls set video reactive amounts | 39 |
 | `M8` | **motion looper**: on records, off plays | 55 |
 | `R8` | feedforward | 71 |

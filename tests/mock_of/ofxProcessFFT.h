@@ -1,7 +1,9 @@
 #pragma once
 #include "ofMain.h"
+struct ofxEasyFft { ofSoundStream stream; };
 class ProcessFFT {
 public:
+    ofxEasyFft fft;
     void setup() {}
     void setNormalize(bool) {}
     // Latched in update(), like the real addon, so skipping update() shows up.

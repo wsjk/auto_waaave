@@ -21,6 +21,7 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 | `src/ofApp.cpp` | everything else: `midibiz()` reads MIDI, `knobs` maps the knobs, `parametersAssign()` combines knobs and audio, `draw()` runs the passes |
 | `src/MixerShader.*` | picks one of 18 variants of `shader_mixer.frag`, so each frame only pays for what is on |
 | `src/Randomizer.h` | the step randomizer |
+| `src/InputDevices.h` | picks the video and audio inputs by name, not by USB port |
 | `src/FrameProfiler.h` | `AW_PROFILE=1` or `gpu` prints the time per stage |
 | `bin/data/shadersES2/` | the shaders |
 
