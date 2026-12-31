@@ -411,6 +411,12 @@ template <class App> static auto testInputs(App& app, int) -> decltype(app.openV
     check(next() == "/dev/HDA Webcam", "and one that is gone is left");
     check(start({{"USB Video", false}, {"HDA Webcam", true}}) == "/dev/HDA Webcam", "a source that does not open is skipped");
     check(start({}).empty() && next().empty(), "no source at all is survived");
+    start({{"HDA Webcam", true}, {"USB Video", true}});
+    mock::unplugged = 1;
+    check(next() == "/dev/HDA Webcam", "a device unplugged during the search is survived");
+    mock::unplugged = 100;
+    check(next() == "/dev/HDA Webcam", "and the source stays if the search keeps failing");
+    mock::unplugged = 0;
 
     start({{"HDA Webcam", true}, {"USB Video", true}});
     send(CLEAR, 127); send(CLEAR, 0);

@@ -174,7 +174,9 @@ GLint ofShader::loc(const string& n) const {
 
 vector<ofSoundDevice> mock::microphones = {{"Mock microphone", 2, true}};
 vector<mock::Camera> mock::cameras = {{"Mock camera", true}};
+int mock::unplugged = 0;
 vector<ofVideoDevice> ofVideoGrabber::listDevices() const {
+    if (mock::unplugged > 0) { mock::unplugged--; throw std::logic_error("basic_string::_M_construct null not valid"); }
     vector<ofVideoDevice> found;
     for (auto& c : mock::cameras) found.push_back({(int)found.size(), c.name, "/dev/" + c.name});
     return found;

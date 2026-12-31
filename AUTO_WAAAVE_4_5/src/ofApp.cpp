@@ -885,11 +885,27 @@ void ofApp::inputSetup(){
     }
 }
 //-------------------------------------------------------------
+//openFrameworks throws if any usb device, also a microphone, is unplugged while it goes through them
+bool ofApp::findVideoDevices(ofVideoGrabber& grabber){
+    for(int i=0;i<3;i++){
+        try{
+            videoDevices=videoSources(grabber.listDevices());
+            return true;
+        }
+        catch(const std::exception& e){
+            cout<<"devices changed during the search: "<<e.what()<<endl;
+            grabber=ofVideoGrabber();
+        }
+    }
+    return false;
+}
+//-------------------------------------------------------------
 //opens the best video source, or the one after the current one. skips what does not open
 void ofApp::openVideoSource(bool next){
     //a new grabber, because the old one never looks for devices again
-    cam1=ofVideoGrabber();
-    videoDevices=videoSources(cam1.listDevices());
+    ofVideoGrabber fresh;
+    if(!findVideoDevices(fresh)){return;}
+    cam1=fresh;
     const vector<ofVideoDevice>& sources=videoDevices;
     const int count=sources.size();
     int first=0;
@@ -936,6 +952,8 @@ void ofApp::openAudioSource(){
 //--------------------------------------------------------------
 //next video source, and the best audio source of what is plugged in now
 void ofApp::switchSource(){
+    //an unplugged microphone keeps a processor busy with errors until it is closed
+    fft.fft.stream.close();
     openVideoSource(true);
     openAudioSource();
 }

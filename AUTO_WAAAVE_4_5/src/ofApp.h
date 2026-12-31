@@ -54,6 +54,7 @@ public:
     
     void inputSetup();
     void inputUpdate();
+    bool findVideoDevices(ofVideoGrabber& grabber);
     void openVideoSource(bool next);
     ofVideoGrabber cam1;
     std::string videoSource; //< device that cam1 has open, empty if none

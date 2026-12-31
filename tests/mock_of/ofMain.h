@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <stdexcept>
 #include <fstream>
 #include <functional>
 #include <iostream>
@@ -121,6 +122,7 @@ struct ofVideoDevice {
 namespace mock {
 struct Camera { string name; bool opens; };
 extern vector<Camera> cameras;
+extern int unplugged; // this many searches fail, like openFrameworks when a device goes away meanwhile
 }
 struct ofSoundDevice {
     string name;
