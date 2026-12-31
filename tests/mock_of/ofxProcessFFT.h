@@ -1,6 +1,6 @@
 #pragma once
 #include "ofMain.h"
-struct ofxEasyFft { ofSoundStream stream; };
+struct ofxEasyFft : ofBaseSoundInput { ofSoundStream stream; };
 class ProcessFFT {
 public:
     ofxEasyFft fft;

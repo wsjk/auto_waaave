@@ -130,6 +130,8 @@ struct ofSoundDevice {
     bool opens;
 };
 namespace mock { extern vector<ofSoundDevice> microphones; }
+struct ofSoundBuffer {};
+struct ofBaseSoundInput { virtual void audioIn(ofSoundBuffer&) {} };
 struct ofSoundStreamSettings {
     ofSoundDevice device;
     size_t sampleRate, bufferSize, numBuffers, numInputChannels;

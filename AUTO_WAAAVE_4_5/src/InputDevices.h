@@ -4,8 +4,11 @@
 // depends on the USB ports, so the choice goes by name.
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <chrono>
 #include <string>
+#include <thread>
 #include <vector>
 #include "ofMain.h"
 
@@ -65,3 +68,29 @@ inline std::vector<ofSoundDevice> audioSources(std::vector<ofSoundDevice> found,
                      [&](const ofSoundDevice& a, const ofSoundDevice& b) { return rank(a) < rank(b); });
     return found;
 }
+
+// Passes the sound on, and notices when its device was unplugged. RtAudio does not stop then: it calls audioIn()
+// without a pause, on a thread with realtime priority. That takes a whole processor, and the kernel can wait for
+// that processor forever while it holds up the main thread. So this makes the thread sleep until it is closed.
+class AudioInput {
+public:
+    std::atomic<bool> lost{false};
+
+    // Only while the stream is closed.
+    void start(ofBaseSoundInput& listener_) { listener = &listener_; early = 0; lost = false; }
+
+    void audioIn(ofSoundBuffer& buffer) {
+        if (lost) { std::this_thread::sleep_for(std::chrono::milliseconds(10)); return; }
+        // 128 samples take 2.9 ms. Two buffers can be waiting after a delay, but never 50.
+        const auto now = std::chrono::steady_clock::now();
+        early = now - last < std::chrono::microseconds(1400) ? early + 1 : 0;
+        last = now;
+        if (early >= 50) lost = true;
+        else listener->audioIn(buffer);
+    }
+
+private:
+    ofBaseSoundInput* listener = nullptr;
+    int early = 0;
+    std::chrono::steady_clock::time_point last;
+};

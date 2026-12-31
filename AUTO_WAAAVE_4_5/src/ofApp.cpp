@@ -12,7 +12,6 @@
 
 #include "iostream"
 #include "Randomizer.h"
-#include "InputDevices.h"
 
 #define MIDI_MAGIC 63.50f
 
@@ -350,6 +349,7 @@ void ofApp::midiLatchClear(){
 void ofApp::update() {
     
     profiler.mark("swap+idle");
+    closeLostAudio();
     fft.update();
     profiler.mark("fft");
     inputUpdate();
@@ -930,12 +930,13 @@ void ofApp::openVideoSource(bool next){
 void ofApp::openAudioSource(){
     ofSoundStream& stream=fft.fft.stream;
     stream.close();
+    audioInput.start(fft.fft);
     audioSource="";
     for(const ofSoundDevice& source:audioSources(stream.getDeviceList(),videoDevices)){
         //the rest is what ofxFft uses
         ofSoundStreamSettings settings;
         settings.setInDevice(source);
-        settings.setInListener(&fft.fft);
+        settings.setInListener(&audioInput);
         settings.numInputChannels=std::min(source.inputChannels,2u);
         settings.sampleRate=44100;
         settings.bufferSize=128;
@@ -950,10 +951,17 @@ void ofApp::openAudioSource(){
     cout<<"audio source: none found"<<endl;
 }
 //--------------------------------------------------------------
+//the next one is opened by switchSource, because the search stops the picture for a moment
+void ofApp::closeLostAudio(){
+    if(!audioInput.lost){return;}
+    fft.fft.stream.close();
+    audioInput.lost=false;
+    cout<<"audio source: "<<audioSource<<" was unplugged"<<endl;
+    audioSource="";
+}
+//--------------------------------------------------------------
 //next video source, and the best audio source of what is plugged in now
 void ofApp::switchSource(){
-    //an unplugged microphone keeps a processor busy with errors until it is closed
-    fft.fft.stream.close();
     openVideoSource(true);
     openAudioSource();
 }

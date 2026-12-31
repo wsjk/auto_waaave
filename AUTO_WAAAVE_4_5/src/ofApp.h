@@ -17,6 +17,7 @@
 #include "ofxProcessFFT.h"
 #include "FrameProfiler.h"
 #include "MixerShader.h"
+#include "InputDevices.h"
 
 class ofApp : public ofBaseApp, public ofxMidiListener {
 	
@@ -60,6 +61,8 @@ public:
     std::string videoSource; //< device that cam1 has open, empty if none
     std::vector<ofVideoDevice> videoDevices; //< all that were found
     void openAudioSource();
+    AudioInput audioInput;
+    void closeLostAudio();
     void switchSource();
     std::string audioSource; //< name of the audio input, empty if none
     

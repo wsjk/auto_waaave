@@ -8,6 +8,8 @@
 // draw() rendered with the previous frame's parameters; the new one uses the
 // current ones. Feeding the new app its input one frame later makes the two
 // line up exactly, so they can be compared.
+#include <chrono>
+#include <thread>
 #include "ofApp.h"
 
 #if !defined(HARNESS_CGL)
@@ -441,6 +443,15 @@ template <class App> static auto testInputs(App& app, int) -> decltype(app.openV
     check(listen({both[0]}, {alias, webcam}) == webcam.name, "so is the webcam's");
     check(listen(both, {broken, webcam}) == webcam.name, "a microphone that does not open is skipped");
     check(listen(both, {output}).empty(), "no microphone at all is survived");
+
+    listen(both, {stick, webcam});
+    ofSoundBuffer sound;
+    for (int i = 0; i < 60; i++) { app.audioInput.audioIn(sound); this_thread::sleep_for(chrono::microseconds(2900)); }
+    app.update();
+    check(app.audioSource == webcam.name, "a microphone at its normal speed stays open");
+    for (int i = 0; i < 60; i++) app.audioInput.audioIn(sound);
+    app.update();
+    check(app.audioSource.empty() && !app.audioInput.lost, "one that was unplugged is closed");
 
     listen(both, {stick, webcam});
     next();
