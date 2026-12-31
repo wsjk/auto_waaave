@@ -429,7 +429,7 @@ PAGES = [
     {"part": "help", "title": "Setup", "blocks": [
         ("table", ["Topic", "Details"], [
             ["Hardware", "Raspberry Pi 3B, USB camera or USB video capture device, Korg nanoKONTROL2, HDMI display. Connect everything before power."],
-            ["Video source", "At startup the app opens a capture device if there is one, otherwise a webcam, in any USB port. To switch to the next source, press `8` on a keyboard, or light {LOW} and {HIGH} and tap {CLEAR}. This also finds video and audio devices plugged in later: wait about 10 seconds after plugging in or unplugging a device."],
+            ["Video source", "At startup the app opens a capture device if there is one, otherwise a webcam, in any USB port. To switch to the next source, press `8` on a keyboard, or light {LOW} and {HIGH} and tap {CLEAR}. This also finds video and audio devices plugged in later. A new microphone can take up to 10 seconds to respond."],
             ["Power", "Use a 5.1 V, 2.5 A supply. Undervoltage halves the processor speed. `vcgencmd get_throttled` prints `throttled=0x0` if there has been none since boot."],
             ["MIDI", "Knobs send CC 16–23 and **sliders CC 120–127**. Buttons use Korg's default CC numbers in **toggle** mode (127, then 0). Configure this in Korg Kontrol Editor. The app opens the first MIDI device found at startup."],
             ["Audio input", "Chosen at startup, and again when you switch the video source: a USB sound card or microphone if there is one, otherwise a webcam's microphone, otherwise the sound of the capture device. A webcam can supply only the sound while the picture comes from HDMI. The app has no audio output."],

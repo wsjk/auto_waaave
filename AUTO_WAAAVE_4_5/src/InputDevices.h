@@ -81,9 +81,10 @@ public:
 
     void audioIn(ofSoundBuffer& buffer) {
         if (lost) { std::this_thread::sleep_for(std::chrono::milliseconds(10)); return; }
-        // 128 samples take 2.9 ms. Two buffers can be waiting after a delay, but never 50.
+        // 128 samples take 2.9 ms, or 1.3 ms at the 96 kHz of the capture stick. Two buffers can be waiting after a
+        // delay, but never 50. Without a device a call takes about 0.05 ms.
         const auto now = std::chrono::steady_clock::now();
-        early = now - last < std::chrono::microseconds(1400) ? early + 1 : 0;
+        early = now - last < std::chrono::microseconds(500) ? early + 1 : 0;
         last = now;
         if (early >= 50) lost = true;
         else listener->audioIn(buffer);

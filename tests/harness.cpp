@@ -446,7 +446,7 @@ template <class App> static auto testInputs(App& app, int) -> decltype(app.openV
 
     listen(both, {stick, webcam});
     ofSoundBuffer sound;
-    for (int i = 0; i < 60; i++) { app.audioInput.audioIn(sound); this_thread::sleep_for(chrono::microseconds(2900)); }
+    for (int i = 0; i < 60; i++) { app.audioInput.audioIn(sound); this_thread::sleep_for(chrono::microseconds(1300)); }
     app.update();
     check(app.audioSource == webcam.name, "a microphone at its normal speed stays open");
     for (int i = 0; i < 60; i++) app.audioInput.audioIn(sound);
@@ -459,6 +459,19 @@ template <class App> static auto testInputs(App& app, int) -> decltype(app.openV
     mock::microphones = {stick, webcam, card};
     next();
     check(app.audioSource == card.name, "key 8 finds a microphone plugged in later");
+    const ofSoundDevice busy{"", 0, false};
+    mock::microphones = {stick, busy};
+    next();
+    const bool fallback = app.audioSource == stick.name;
+    mock::microphones = {stick, card};
+    for (int i = 0; i < 70; i++) app.update();
+    check(fallback && app.audioSource == card.name, "one that is busy at first is opened later");
+    mock::microphones = {stick, busy};
+    next();
+    for (int i = 0; i < 400; i++) app.update();
+    check(app.audioSource == stick.name && app.audioRetries == 0 && app.audioRetryFrames == 0, "one that stays busy is given up");
+    mock::microphones = {stick, webcam, card};
+    next();
     mock::microphones = {stick, webcam};
     send(CLEAR, 127); send(CLEAR, 0);
     const bool kept = app.audioSource == card.name;

@@ -63,6 +63,9 @@ public:
     void openAudioSource();
     AudioInput audioInput;
     void closeLostAudio();
+    int audioRetries=4;     //< searches left while a device is busy
+    int audioRetryFrames=0; //< frames until the next one, 0 if none
+    void retryBusyAudio();
     void switchSource();
     std::string audioSource; //< name of the audio input, empty if none
     
