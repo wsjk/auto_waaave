@@ -435,6 +435,20 @@ template <class App> static auto testInputs(App& app, int) -> decltype(app.openV
     check(listen({both[0]}, {alias, webcam}) == webcam.name, "so is the webcam's");
     check(listen(both, {broken, webcam}) == webcam.name, "a microphone that does not open is skipped");
     check(listen(both, {output}).empty(), "no microphone at all is survived");
+
+    listen(both, {stick, webcam});
+    next();
+    check(app.videoSource == "/dev/" + both[0].name && app.audioSource == webcam.name, "switching video to the webcam keeps its microphone");
+    mock::microphones = {stick, webcam, card};
+    next();
+    check(app.audioSource == card.name, "key 8 finds a microphone plugged in later");
+    mock::microphones = {stick, webcam};
+    send(CLEAR, 127); send(CLEAR, 0);
+    const bool kept = app.audioSource == card.name;
+    send(LOW_BAND, 127); send(HIGH_BAND, 127);
+    send(CLEAR, 127); send(CLEAR, 0);
+    check(kept && app.audioSource == webcam.name, "low, high and clear leave one that is gone, clear alone does not look");
+    send(LOW_BAND, 0); send(HIGH_BAND, 0);
     return failures;
 }
 

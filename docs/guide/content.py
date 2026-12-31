@@ -120,7 +120,7 @@ PAGES = [
     {"part": "1", "title": "Startup and first patch", "blocks": [
         ("steps", [
             ("DO", "Connect the display, video input and controller."),
-            ("DO", "Connect power last. USB devices are only detected at startup."),
+            ("DO", "Connect power last. The MIDI controller is only detected at startup."),
             ("LOOK", "After a minute or two the app starts and shows the input."),
             ("TAP", "Turn off any lit buttons."),
         ]),
@@ -429,10 +429,10 @@ PAGES = [
     {"part": "help", "title": "Setup", "blocks": [
         ("table", ["Topic", "Details"], [
             ["Hardware", "Raspberry Pi 3B, USB camera or USB video capture device, Korg nanoKONTROL2, HDMI display. Connect everything before power."],
-            ["Video source", "At startup the app opens a capture device if there is one, otherwise a webcam, in any USB port. To switch to the next source, press `8` on a keyboard, or light {LOW} and {HIGH} and tap {CLEAR}. This also finds devices plugged in later."],
+            ["Video source", "At startup the app opens a capture device if there is one, otherwise a webcam, in any USB port. To switch to the next source, press `8` on a keyboard, or light {LOW} and {HIGH} and tap {CLEAR}. This also finds video and audio devices plugged in later."],
             ["Power", "Use a 5.1 V, 2.5 A supply. Undervoltage halves the processor speed. `vcgencmd get_throttled` prints `throttled=0x0` if there has been none since boot."],
             ["MIDI", "Knobs send CC 16–23 and **sliders CC 120–127**. Buttons use Korg's default CC numbers in **toggle** mode (127, then 0). Configure this in Korg Kontrol Editor. The app opens the first MIDI device found at startup."],
-            ["Audio input", "Chosen at startup: a USB sound card or microphone if there is one, otherwise a webcam's microphone, otherwise the sound of the capture device. A webcam can supply only the sound while the picture comes from HDMI. The app has no audio output."],
+            ["Audio input", "Chosen at startup, and again when you switch the video source: a USB sound card or microphone if there is one, otherwise a webcam's microphone, otherwise the sound of the capture device. A webcam can supply only the sound while the picture comes from HDMI. The app has no audio output."],
             ["Start and stop", "If the Pi is configured to start the app, it runs at boot. Esc on a keyboard quits. To start it by hand, run `make run` in `AUTO_WAAAVE_4_5`. Shut down with `sudo shutdown -h now`."],
             ["Storage", "Settings, amounts and loops are not saved. They are lost when the app closes."],
             ["Processing", "640x480 internally, 720x480 output, 30 fps."],
@@ -455,7 +455,7 @@ PAGES = [
             ["`l` `.`", "sharpen", "`[` `]`", "delay"],
             ["`1`", "clear the delay line", "`5` `6`", "vertical, horizontal mirror"],
             ["`2` `3` `4`", "brightness, hue, saturation invert", "`7`", "toroidal wrap"],
-            ["`8`", "next video source", "", ""],
+            ["`8`", "next video source, and look for audio inputs again", "", ""],
         ]),
         ("oops", "AVOID THE ) KEY", "It normalizes audio levels to 0 to 1, but the app still divides them by 200. Audio modulation drops to almost nothing until the app is restarted."),
         ("h", "Compile-time settings"),
@@ -499,7 +499,7 @@ PAGES = [
             ["{HIGH}", "controls set high band amounts", "42"],
             ["{LOW} + {MID}", "controls set **randomizer** amounts", "43, 44"],
             ["{MID} + {HIGH}", "**randomizer** settings: {K1} steps, {K2} glide, {K8} pattern or off", "44, 42"],
-            ["{LOW} + {HIGH}", "no amounts of its own: the last one lit applies. {CLEAR} also switches to the next video source", "43, 42"],
+            ["{LOW} + {HIGH}", "no amounts of its own: the last one lit applies. {CLEAR} also switches to the next video source and looks for audio inputs again", "43, 42"],
             ["{S8}", "controls set video reactive amounts", "39"],
             ["{M8}", "**motion looper**: on records, off plays", "55"],
             ["{R8}", "feedforward", "71"],
