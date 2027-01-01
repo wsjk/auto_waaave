@@ -27,7 +27,7 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 | `bin/data/shadersES2/` | the shaders |
 
 `pi/switch_apps.py` runs the app on the Pi and swaps it with AUTO_MESH when rewind, forward, stop, play and record are all lit.
-AUTO_MESH is not in this repo, only on the Pi.
+AUTO_MESH is not in this repo, only on the Pi. `pi/patch_auto_mesh.py` makes it choose the same inputs as auto_waaave.
 
 ## Rules
 
