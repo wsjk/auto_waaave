@@ -312,9 +312,9 @@ PAGES = [
     {"part": "3", "title": "Audio modulation", "blocks": [
         ("p", "The audio input is split into three bands. Each has its own amount for all 16 parameters."),
         ("table", ["Button", "Band", "Typical sources"], [
-            ["{LOW}", "low", "kick drum, bass"],
-            ["{MID}", "mid", "vocals, guitar, keys"],
-            ["{HIGH}", "high", "hi-hats, cymbals, snare noise"],
+            ["{LOW}", "low", "30 to 150 Hz: kick drum, bass"],
+            ["{MID}", "mid", "150 Hz to 2 kHz: vocals, guitar, keys"],
+            ["{HIGH}", "high", "2 to 10 kHz: hi-hats, cymbals, snare noise"],
         ]),
         ("p", "While a band button is lit, knobs and sliders set the **modulation amount** for that band. When it is off they set the parameter again, and the modulation stays active."),
         ("h", "Kick to brightness"),
@@ -418,7 +418,7 @@ PAGES = [
             ["Wrong camera, or color bars", "Switch the video source, see **Setup**. Color bars usually mean the capture stick has no HDMI signal."],
             ["Strobing", "{K2} or {K6} is negative. Return it to center or slightly right."],
             ["Parameters move by themselves", "A motion loop, the randomizer or audio modulation is active. {RESET} stops all three."],
-            ["No response to audio", "Check the input level and the audio input (see **Setup**), and that an amount is set. If `)` was pressed on a keyboard, restart the app."],
+            ["No response to audio", "Check the input level and the audio input (see **Setup**), and that an amount is set."],
             ["{CLEAR} doesn't work", "Move any other control, then tap until the button lights."],
             ["Movement is too coarse", "A range button is lit. R is ×10."],
             ["Ranges too wide with no range button lit", "Feedforward ({R8}) was used. Restart the app."],
@@ -436,7 +436,7 @@ PAGES = [
             ["Start and stop", "If the Pi is configured to start `pi/switch_apps.py`, the app runs at boot. Light {LOW}, {MID}, {HIGH}, {PLAY} and {REC} together to stop it and open the **app menu**: {CLEAR} and {RESET} move, {WRAP} selects. Select auto waaave to restart it, another VSERPI app, reboot or shut down. Then turn the five buttons off. Esc on a keyboard also opens the menu."],
             ["Storage", "Settings, amounts and loops are not saved. They are lost when the app closes."],
             ["Processing", "640x480 internally, 720x480 output, 30 fps."],
-            ["Known issues", "The {MID} amount on {F1} follows the low band. Feedforward's wider ranges persist until a restart. Each MARKER button switches two functions."],
+            ["Known issues", "Feedforward's wider ranges persist until a restart. Each MARKER button switches two functions."],
         ]),
         ("p", "auto_waaave was created by [Andrei Jay](https://andreijaycreativecoding.com/AUTO-WAAAVE-MANUAL). This fork adds the randomizer, reworks the motion looper and pickup, and renders faster."),
     ]},
@@ -457,7 +457,6 @@ PAGES = [
             ["`2` `3` `4`", "brightness, hue, saturation invert", "`7`", "toroidal wrap"],
             ["`8`", "next video source, and look for audio inputs again", "", ""],
         ]),
-        ("oops", "AVOID THE ) KEY", "It normalizes audio levels to 0 to 1, but the app still divides them by 200. Audio modulation drops to almost nothing until the app is restarted."),
         ("h", "Compile-time settings"),
         ("p", "Edit these in `AUTO_WAAAVE_4_5/src`, then run `make` on the Pi. They are untested on the Pi in this version, so keep a copy of the working build."),
         ("table", ["Setting", "Where", "Effect"], [

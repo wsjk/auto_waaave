@@ -244,8 +244,6 @@ int p_lock_increment=0;
 //how many frames play before the loop starts over
 int p_lock_length=p_lock_size;
 
-float my_normalize=0;
-
 float low_value_smoothed=0.0;
 float mid_value_smoothed=0.0;
 float high_value_smoothed=0.0;
@@ -327,10 +325,8 @@ void ofApp::setup() {
     shader_mixer.load("shadersES2/shader_mixer");
     shaderSharpen.load("shadersES2/shaderSharpen");
     //fft biz
-    fft.setup();
+    audioAnalyzer.setup();
     openAudioSource();
-    fft.setNormalize(false);
-    //fft.setVolumeRange(1.0f);
     
     p_lockClear();
     midiLatchClear();
@@ -351,16 +347,12 @@ void ofApp::update() {
     profiler.mark("swap+idle");
     closeLostAudio();
     retryBusyAudio();
-    fft.update();
+    audioAnalyzer.update();
     profiler.mark("fft");
     inputUpdate();
     profiler.mark("camera");
     midibiz();
     p_lockUpdate();
-    
-    if(fft.getLowVal()>my_normalize){
-        my_normalize=fft.getLowVal();
-    }
 }
 
 //--------------------------------------------------------------
@@ -564,17 +556,17 @@ void ofApp::exit() {
  */
 //--------------------------------------------------------------
 void ofApp::fftAssignValues(){
-    fftLow=fft.getLowVal();
+    fftLow=audioAnalyzer.low;
     fftLow=ofClamp(fftLow,1.0f,range);
     fftLow=fftLow/range;
     low_value_smoothed=fftLow*smoothing_rate+(1.0f-smoothing_rate)*low_value_smoothed;
     
-    fftMid=fft.getMidVal();
+    fftMid=audioAnalyzer.mid;
     fftMid=ofClamp(fftMid,1.0f,range);
     fftMid=fftMid/range;
     mid_value_smoothed=fftMid*smoothing_rate+(1.0f-smoothing_rate)*mid_value_smoothed;
     
-    fftHigh=fft.getHighVal();
+    fftHigh=audioAnalyzer.high;
     fftHigh=ofClamp(fftHigh,1.0f,range);
     fftHigh=fftHigh/range;
     high_value_smoothed=fftHigh*smoothing_rate+(1.0f-smoothing_rate)*high_value_smoothed;
@@ -627,7 +619,7 @@ void ofApp::parametersAssign(){
                                                                 highC8*high_value_smoothed);
     d_x=sx+c_x*knobOutput[8]+4.0f*(
                                         c_x*(lowC9*low_value_smoothed+
-                                             midC9*low_value_smoothed+
+                                             midC9*mid_value_smoothed+
                                              highC9*high_value_smoothed));
     d_y=dc+c_y*knobOutput[9]+4.0f*(
                                         c_y*(lowC10*low_value_smoothed+
@@ -927,31 +919,33 @@ void ofApp::openVideoSource(bool next){
     if(videoSource.empty()){cout<<"video source: none found"<<endl;}
 }
 //-------------------------------------------------------------
-//ofxFft always opens audio device 1, whatever that is. this replaces it with the best one
+//opens the best audio input that works
 void ofApp::openAudioSource(){
-    ofSoundStream& stream=fft.fft.stream;
-    stream.close();
-    audioInput.start(fft.fft);
+    audioStream.close();
+    audioAnalyzer.clear();
+    audioInput.start(audioAnalyzer);
     audioSource="";
-    const vector<ofSoundDevice> found=stream.getDeviceList();
+    const vector<ofSoundDevice> found=audioStream.getDeviceList();
     //a device that is in use has no name. PulseAudio takes each new microphone for 5 seconds
     const bool busy=std::any_of(found.begin(),found.end(),[](const ofSoundDevice& d){return d.name.empty();});
     audioRetryFrames=busy && audioRetries>0 ? 60 : 0;
     for(const ofSoundDevice& source:audioSources(found,videoDevices)){
-        //the rest is what ofxFft uses
         ofSoundStreamSettings settings;
         settings.setInDevice(source);
         settings.setInListener(&audioInput);
         settings.numInputChannels=std::min(source.inputChannels,2u);
-        settings.sampleRate=44100;
+        //the capture stick only has 96000. asked for 44100 it runs at 96000 anyway, and nothing says so
+        const vector<unsigned int>& rates=source.sampleRates;
+        const bool usual=rates.empty() || std::find(rates.begin(),rates.end(),44100u)!=rates.end();
+        settings.sampleRate=usual ? 44100 : rates[0];
         settings.bufferSize=128;
         settings.numBuffers=2;
-        if(stream.setup(settings)){
+        if(audioStream.setup(settings)){
             audioSource=source.name;
             cout<<"audio source: "<<audioSource<<endl;
             return;
         }
-        stream.close();
+        audioStream.close();
     }
     cout<<"audio source: none found"<<endl;
 }
@@ -960,7 +954,8 @@ void ofApp::openAudioSource(){
 void ofApp::closeLostAudio(){
     if(!audioInput.lost){return;}
     audioRetryFrames=0;
-    fft.fft.stream.close();
+    audioStream.close();
+    audioAnalyzer.clear();
     audioInput.lost=false;
     cout<<"audio source: "<<audioSource<<" was unplugged"<<endl;
     audioSource="";
@@ -980,8 +975,6 @@ void ofApp::switchSource(){
 }
 //--------------------------------------------------------------
 void ofApp::keyPressed(int key) {
-    if (key == ')') {fft.setNormalize(true);}
-    
     //error-if i decrement fb0_delayamount it always crashes...
     if (key == '[') {fb0_delayamount += 1;}
     if (key == ']') {

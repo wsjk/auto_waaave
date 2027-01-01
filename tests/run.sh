@@ -33,10 +33,11 @@ for f in shader_mixer.vert shader_mixer.frag shaderSharpen.vert shaderSharpen.fr
 done
 
 # These controls feel different on purpose, so give the original the same rules:
-# less smoothing, no dead spot around zero, and a center that is exactly zero.
+# less smoothing, no dead spot around zero, a center that is exactly zero, and a mid amount of x that follows the mid band.
 sed -e 's/float p_lock_smooth=.5;/float p_lock_smooth=.25;\
 int centered(int v){return v==63 || v==64 ? 0 : 1;}/' \
     -e 's/if(abs(p_lock_smoothed\[i\])<.05){p_lock_smoothed\[i\]=0;}/{float t=p_lock[i][p_lock_increment]; if(abs(p_lock_smoothed[i]-t)<.001){p_lock_smoothed[i]=t;}}/' \
+    -e 's/midC9\*low_value_smoothed/midC9*mid_value_smoothed/' \
     -e 's/(message.value-MIDI_MAGIC)/centered(message.value)*(message.value-MIDI_MAGIC)/g' \
     "$OUT/legacy/src/ofApp.cpp" > "$OUT/legacy/src/ofApp_same_feel.cpp"
 
@@ -47,9 +48,11 @@ build() { # name, source dir, sources
 }
 build old "$OUT/legacy/src" "$OUT/legacy/src/ofApp_same_feel.cpp"
 build new "$APP/src" "$APP/src/ofApp.cpp $APP/src/MixerShader.cpp"
+# shellcheck disable=SC2086
+c++ -std=c++14 -O2 -w $GL -I"$ROOT/tests/mock_of" -I"$APP/src" "$ROOT/tests/audio.cpp" $LIBS -o "$OUT/audio"
 c++ -std=c++14 -O2 "$ROOT/tests/compare.cpp" -o "$OUT/compare"
 
-[ "$MODE" = bench ] || [ $# -gt 0 ] || "$OUT/new" "$APP/bin/data" controls
+[ "$MODE" = bench ] || [ $# -gt 0 ] || { "$OUT/audio"; "$OUT/new" "$APP/bin/data" controls; }
 [ $# -gt 0 ] || set -- $("$OUT/new" list)
 if [ "$MODE" = bench ]; then                      # one at a time, or timings lie
     for s in "$@"; do
