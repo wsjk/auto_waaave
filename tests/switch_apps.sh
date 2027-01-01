@@ -20,7 +20,7 @@ printf '#!/bin/sh\nshift\nexec "$@"\n' > "$T/path/stdbuf"
 printf '#!/bin/sh\necho "$*" >> "$T/sudo"\n[ "$3" != reboot ]\n' > "$T/path/sudo"
 chmod +x "$T/path/"*
 PATH="$T/path:$PATH" PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
-import switch_apps; switch_apps.SCREEN = sys.argv[2]; switch_apps.main()' "$ROOT/pi" "$T/screen" > "$T/log" & pid=$!
+import switch_apps; switch_apps.SCREEN = sys.argv[2]; switch_apps.LOG = sys.argv[2] + ".log"; switch_apps.main()' "$ROOT/pi" "$T/screen" > "$T/log" & pid=$!
 
 press() { v=$1; shift; for c in "$@"; do printf ' 20:0   Control change          0, controller %s, value %s\n' "$c" "$v" >> "$T/midi"; done; }
 fail() { echo "FAIL $1"; cat "$T/log"; exit 1; }

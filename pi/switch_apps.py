@@ -19,6 +19,7 @@ APPS = ["AUTO_WAAAVE_4_5", "AUTO_MESH_0", "SPECTRAL_MESH_4_5", "WAAAVE_POOL_4_5"
 POWER = ["reboot", "shut down"]
 ENTRIES = APPS + POWER
 FOLDER = os.path.expanduser("~/openFrameworks/apps/myApps")
+LOG = "/tmp/switch_apps.log"     # of the last app. They print so much that the visible console slows them down
 SCREEN = "/dev/tty1"        # the apps draw over it
 FONT = "Lat15-TerminusBold28x14"        # 17 lines of 51 letters at 720x480
 OPEN = {41, 42, 43, 44, 45}
@@ -86,7 +87,8 @@ def start(app):
     global child
     print("switch_apps: starting " + app, flush=True)
     try:
-        child = subprocess.Popen(["./bin/" + app], cwd=os.path.join(FOLDER, app))
+        with open(LOG, "w") as log:
+            child = subprocess.Popen(["./bin/" + app], cwd=os.path.join(FOLDER, app), stdout=log, stderr=log)
     except OSError as e:        # not installed: nothing runs, so the menu comes back
         print("switch_apps: %s" % e, flush=True)
 
