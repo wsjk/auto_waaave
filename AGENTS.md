@@ -32,6 +32,7 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 |---|---|
 | `pi/switch_apps.py` | starts the app at boot. Rewind, forward, stop, play and record lit together open a menu of the VSERPI apps, reboot and shut down: track moves, cycle selects |
 | `pi/patch_auto_mesh.py` | makes AUTO_MESH choose the same video and audio inputs as auto_waaave |
+| `pi/patch_auto_mesh_speed.py` | makes AUTO_MESH hold 30 fps: it makes noise images only when they are used |
 | `pi/patch_video_input.py` | makes the other apps open the HDMI stick before a webcam |
 
 The other apps are not in this repo. Both patch scripts copy `src/InputDevices.h` into them, so a change to that file does not reach them by itself.
