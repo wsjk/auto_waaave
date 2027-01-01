@@ -146,6 +146,17 @@ static map<string, function<void(Script&)>> scenarios() {
     return s;
 }
 
+// The scripts set audio levels, not sound. tests/audio.cpp checks how sound becomes levels.
+#if __has_include("AudioAnalyzer.h")
+static void setLevels(ofApp& app) {
+    app.audioAnalyzer.low = mock::fftLow;
+    app.audioAnalyzer.mid = mock::fftMid;
+    app.audioAnalyzer.high = mock::fftHigh;
+}
+#else
+static void setLevels(ofApp&) {}                   // ProcessFFT in mock_of/ reads them itself
+#endif
+
 static void step(ofApp& app, Script& s, int f, int shift) {
     mock::frame = f;
     s.audio(max(0, f - shift));
@@ -156,6 +167,7 @@ static void step(ofApp& app, Script& s, int f, int shift) {
     run(f, false);
     run(f - shift, true);
     app.update();
+    setLevels(app);
 }
 
 // ---- motion recording ------------------------------------------------------
@@ -236,10 +248,10 @@ static int testRecording(ofApp& app) {
 }
 
 // ---- knob feel -------------------------------------------------------------
-extern float lowC15;
+extern float lowC15, d_x;
 
 static int testKnobs(ofApp& app) {
-    enum { X = 8, CC_X = 120, CC_LFO = 126, RECORD = 55, RESET = 59, LOW_BAND = 43, X_LARGEST = 64 };
+    enum { X = 8, CC_X = 120, CC_LFO = 126, RECORD = 55, RESET = 59, LOW_BAND = 43, MID_BAND = 44, X_LARGEST = 64 };
     int failures = 0;
     auto check = [&](bool ok, const char* what) { printf("%s knobs: %s\n", ok ? "ok  " : "FAIL", what); failures += !ok; };
     auto send = [&](int cc, int v) { Script::send(app, cc, v); mock::frame++; app.update(); app.draw(); };
@@ -304,6 +316,19 @@ static int testKnobs(ofApp& app) {
     for (int v = 64; v <= 90; v++) send(CC_LFO, v);
     send(LOW_BAND, 0);
     check(near(lowC15, norm(90)), "hue lfo can be mapped to audio");
+
+    reset();
+    send(MID_BAND, 127);
+    for (int v = 64; v <= 100; v++) send(CC_X, v);
+    send(MID_BAND, 0);
+    auto moved = [&](float low, float mid) {
+        mock::fftLow = low; mock::fftMid = mid;
+        for (int i = 0; i < 20; i++) { app.update(); setLevels(app); app.draw(); }
+        return d_x;
+    };
+    const float still = moved(0, 0), withLow = moved(200, 0), withMid = moved(0, 200);
+    moved(0, 0);
+    check(fabs(withLow - still) < .001 && fabs(withMid - still) > .001, "the mid amount of x follows the mid band");
     return failures;
 }
 

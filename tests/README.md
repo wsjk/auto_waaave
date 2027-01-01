@@ -23,6 +23,10 @@ how knobs catch stored values, smoothing, the center position and the randomizer
 checks those against what they should do instead. For the pictures, `run.sh`
 gives its copy of the original the new smoothing and center.
 
+`audio.cpp` plays tones, stereo sound and a kick drum into `AudioAnalyzer` and checks the three
+levels, and how soon they react. The sessions set the levels directly, because the original
+heard sound differently. `mock_of/ofxFft.h` is a stand-in, so the real FFT only runs on the Pi.
+
 ## Does it compile for the Pi? (laptop, Docker)
 
     docker build -t aw-arm tests/arm

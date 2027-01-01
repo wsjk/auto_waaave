@@ -23,6 +23,7 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 | `src/MixerShader.*` | picks one of 18 variants of `shader_mixer.frag`, so each frame only pays for what is on |
 | `src/Randomizer.h` | the step randomizer |
 | `src/InputDevices.h` | picks the video and audio inputs by name, not by USB port, and notices when the microphone is unplugged |
+| `src/AudioAnalyzer.h` | turns the sound into the low, mid and high levels |
 | `src/FrameProfiler.h` | `AW_PROFILE=1` or `gpu` prints the time per stage |
 | `bin/data/shadersES2/` | the shaders |
 

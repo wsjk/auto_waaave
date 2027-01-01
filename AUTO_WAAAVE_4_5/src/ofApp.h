@@ -14,10 +14,10 @@
 #include "ofMain.h"
 #include "ofxMidi.h"
 //#include "ofxOMXVideoGrabber.h"
-#include "ofxProcessFFT.h"
 #include "FrameProfiler.h"
 #include "MixerShader.h"
 #include "InputDevices.h"
+#include "AudioAnalyzer.h"
 
 class ofApp : public ofBaseApp, public ofxMidiListener {
 	
@@ -61,7 +61,9 @@ public:
     std::string videoSource; //< device that cam1 has open, empty if none
     std::vector<ofVideoDevice> videoDevices; //< all that were found
     void openAudioSource();
-    AudioInput audioInput;
+    AudioAnalyzer audioAnalyzer;
+    AudioInput audioInput; //< hands the sound to audioAnalyzer
+    ofSoundStream audioStream; //< last of the three, so it closes before they go away
     void closeLostAudio();
     int audioRetries=4;     //< searches left while a device is busy
     int audioRetryFrames=0; //< frames until the next one, 0 if none
@@ -74,7 +76,6 @@ public:
     void knobMoved(int i,int position);
     void bandButton(int band,int value);
 
-    ProcessFFT fft;
     void fftAssignValues();
     
     void parametersAssign();

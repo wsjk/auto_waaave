@@ -128,9 +128,22 @@ struct ofSoundDevice {
     string name;
     unsigned int inputChannels;
     bool opens;
+    vector<unsigned int> sampleRates;
 };
 namespace mock { extern vector<ofSoundDevice> microphones; }
-struct ofSoundBuffer {};
+class ofSoundBuffer {
+public:
+    ofSoundBuffer() {}
+    ofSoundBuffer(vector<float> samples, size_t channels, unsigned int rate) : samples(move(samples)), channels(channels), rate(rate) {}
+    float& operator[](size_t i) { return samples[i]; }
+    size_t getNumFrames() const { return samples.size() / channels; }
+    size_t getNumChannels() const { return channels; }
+    unsigned int getSampleRate() const { return rate; }
+private:
+    vector<float> samples;
+    size_t channels = 1;
+    unsigned int rate = 44100;
+};
 struct ofBaseSoundInput { virtual void audioIn(ofSoundBuffer&) {} };
 struct ofSoundStreamSettings {
     ofSoundDevice device;
