@@ -17,6 +17,7 @@
 #include "ofxProcessFFT.h"
 #include "FrameProfiler.h"
 #include "MixerShader.h"
+#include "InputDevices.h"
 
 class ofApp : public ofBaseApp, public ofxMidiListener {
 	
@@ -54,11 +55,17 @@ public:
     
     void inputSetup();
     void inputUpdate();
+    bool findVideoDevices(ofVideoGrabber& grabber);
     void openVideoSource(bool next);
     ofVideoGrabber cam1;
     std::string videoSource; //< device that cam1 has open, empty if none
     std::vector<ofVideoDevice> videoDevices; //< all that were found
     void openAudioSource();
+    AudioInput audioInput;
+    void closeLostAudio();
+    int audioRetries=4;     //< searches left while a device is busy
+    int audioRetryFrames=0; //< frames until the next one, 0 if none
+    void retryBusyAudio();
     void switchSource();
     std::string audioSource; //< name of the audio input, empty if none
     

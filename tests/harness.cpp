@@ -8,6 +8,8 @@
 // draw() rendered with the previous frame's parameters; the new one uses the
 // current ones. Feeding the new app its input one frame later makes the two
 // line up exactly, so they can be compared.
+#include <chrono>
+#include <thread>
 #include "ofApp.h"
 
 #if !defined(HARNESS_CGL)
@@ -411,6 +413,12 @@ template <class App> static auto testInputs(App& app, int) -> decltype(app.openV
     check(next() == "/dev/HDA Webcam", "and one that is gone is left");
     check(start({{"USB Video", false}, {"HDA Webcam", true}}) == "/dev/HDA Webcam", "a source that does not open is skipped");
     check(start({}).empty() && next().empty(), "no source at all is survived");
+    start({{"HDA Webcam", true}, {"USB Video", true}});
+    mock::unplugged = 1;
+    check(next() == "/dev/HDA Webcam", "a device unplugged during the search is survived");
+    mock::unplugged = 100;
+    check(next() == "/dev/HDA Webcam", "and the source stays if the search keeps failing");
+    mock::unplugged = 0;
 
     start({{"HDA Webcam", true}, {"USB Video", true}});
     send(CLEAR, 127); send(CLEAR, 0);
@@ -437,11 +445,33 @@ template <class App> static auto testInputs(App& app, int) -> decltype(app.openV
     check(listen(both, {output}).empty(), "no microphone at all is survived");
 
     listen(both, {stick, webcam});
+    ofSoundBuffer sound;
+    for (int i = 0; i < 60; i++) { app.audioInput.audioIn(sound); this_thread::sleep_for(chrono::microseconds(1300)); }
+    app.update();
+    check(app.audioSource == webcam.name, "a microphone at its normal speed stays open");
+    for (int i = 0; i < 60; i++) app.audioInput.audioIn(sound);
+    app.update();
+    check(app.audioSource.empty() && !app.audioInput.lost, "one that was unplugged is closed");
+
+    listen(both, {stick, webcam});
     next();
     check(app.videoSource == "/dev/" + both[0].name && app.audioSource == webcam.name, "switching video to the webcam keeps its microphone");
     mock::microphones = {stick, webcam, card};
     next();
     check(app.audioSource == card.name, "key 8 finds a microphone plugged in later");
+    const ofSoundDevice busy{"", 0, false};
+    mock::microphones = {stick, busy};
+    next();
+    const bool fallback = app.audioSource == stick.name;
+    mock::microphones = {stick, card};
+    for (int i = 0; i < 70; i++) app.update();
+    check(fallback && app.audioSource == card.name, "one that is busy at first is opened later");
+    mock::microphones = {stick, busy};
+    next();
+    for (int i = 0; i < 400; i++) app.update();
+    check(app.audioSource == stick.name && app.audioRetries == 0 && app.audioRetryFrames == 0, "one that stays busy is given up");
+    mock::microphones = {stick, webcam, card};
+    next();
     mock::microphones = {stick, webcam};
     send(CLEAR, 127); send(CLEAR, 0);
     const bool kept = app.audioSource == card.name;

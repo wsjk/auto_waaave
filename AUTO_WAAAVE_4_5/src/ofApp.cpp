@@ -12,7 +12,6 @@
 
 #include "iostream"
 #include "Randomizer.h"
-#include "InputDevices.h"
 
 #define MIDI_MAGIC 63.50f
 
@@ -350,6 +349,8 @@ void ofApp::midiLatchClear(){
 void ofApp::update() {
     
     profiler.mark("swap+idle");
+    closeLostAudio();
+    retryBusyAudio();
     fft.update();
     profiler.mark("fft");
     inputUpdate();
@@ -885,11 +886,27 @@ void ofApp::inputSetup(){
     }
 }
 //-------------------------------------------------------------
+//openFrameworks throws if any usb device, also a microphone, is unplugged while it goes through them
+bool ofApp::findVideoDevices(ofVideoGrabber& grabber){
+    for(int i=0;i<3;i++){
+        try{
+            videoDevices=videoSources(grabber.listDevices());
+            return true;
+        }
+        catch(const std::exception& e){
+            cout<<"devices changed during the search: "<<e.what()<<endl;
+            grabber=ofVideoGrabber();
+        }
+    }
+    return false;
+}
+//-------------------------------------------------------------
 //opens the best video source, or the one after the current one. skips what does not open
 void ofApp::openVideoSource(bool next){
     //a new grabber, because the old one never looks for devices again
-    cam1=ofVideoGrabber();
-    videoDevices=videoSources(cam1.listDevices());
+    ofVideoGrabber fresh;
+    if(!findVideoDevices(fresh)){return;}
+    cam1=fresh;
     const vector<ofVideoDevice>& sources=videoDevices;
     const int count=sources.size();
     int first=0;
@@ -914,12 +931,17 @@ void ofApp::openVideoSource(bool next){
 void ofApp::openAudioSource(){
     ofSoundStream& stream=fft.fft.stream;
     stream.close();
+    audioInput.start(fft.fft);
     audioSource="";
-    for(const ofSoundDevice& source:audioSources(stream.getDeviceList(),videoDevices)){
+    const vector<ofSoundDevice> found=stream.getDeviceList();
+    //a device that is in use has no name. PulseAudio takes each new microphone for 5 seconds
+    const bool busy=std::any_of(found.begin(),found.end(),[](const ofSoundDevice& d){return d.name.empty();});
+    audioRetryFrames=busy && audioRetries>0 ? 60 : 0;
+    for(const ofSoundDevice& source:audioSources(found,videoDevices)){
         //the rest is what ofxFft uses
         ofSoundStreamSettings settings;
         settings.setInDevice(source);
-        settings.setInListener(&fft.fft);
+        settings.setInListener(&audioInput);
         settings.numInputChannels=std::min(source.inputChannels,2u);
         settings.sampleRate=44100;
         settings.bufferSize=128;
@@ -934,9 +956,26 @@ void ofApp::openAudioSource(){
     cout<<"audio source: none found"<<endl;
 }
 //--------------------------------------------------------------
+//the next one is opened by switchSource, because the search stops the picture for a moment
+void ofApp::closeLostAudio(){
+    if(!audioInput.lost){return;}
+    audioRetryFrames=0;
+    fft.fft.stream.close();
+    audioInput.lost=false;
+    cout<<"audio source: "<<audioSource<<" was unplugged"<<endl;
+    audioSource="";
+}
+//--------------------------------------------------------------
+void ofApp::retryBusyAudio(){
+    if(audioRetryFrames==0 || --audioRetryFrames>0){return;}
+    audioRetries--;
+    openAudioSource();
+}
+//--------------------------------------------------------------
 //next video source, and the best audio source of what is plugged in now
 void ofApp::switchSource(){
     openVideoSource(true);
+    audioRetries=4;
     openAudioSource();
 }
 //--------------------------------------------------------------
