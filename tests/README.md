@@ -42,6 +42,13 @@ Prints instructions per pixel for the Pi 3's GPU, one number per shader the app
 compiles. The Pi may use Broadcom's compiler instead of Mesa's, and memory
 traffic is not counted, so compare numbers with each other, not with a clock.
 
+## Does the app menu work? (laptop)
+
+    tests/switch_apps.sh               # about a minute
+
+It runs `pi/switch_apps.py` with fake apps, a fake controller and a file as the
+screen. Reboot and shut down are only written down, never carried out.
+
 ## Did it get faster? (Raspberry Pi 3B only)
 
     tests/run.sh bench

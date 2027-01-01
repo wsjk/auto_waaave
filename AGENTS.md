@@ -26,9 +26,15 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 | `src/FrameProfiler.h` | `AW_PROFILE=1` or `gpu` prints the time per stage |
 | `bin/data/shadersES2/` | the shaders |
 
-`pi/switch_apps.py` runs the app on the Pi. Lighting rewind, forward, stop, play and record together opens a menu of the VSERPI apps
-there: track moves, cycle selects. The list ends with reboot and shut down. The other apps are not in this repo, only on the Pi. `pi/patch_auto_mesh.py` makes AUTO_MESH choose
-the same inputs as auto_waaave, and `pi/patch_video_input.py` makes the others open the HDMI stick before a webcam. The Pi boots into a desktop on console 7, so the launcher shows console 1 for the menu.
+### On the Pi only (`pi/`)
+
+| File | What |
+|---|---|
+| `pi/switch_apps.py` | starts the app at boot. Rewind, forward, stop, play and record lit together open a menu of the VSERPI apps, reboot and shut down: track moves, cycle selects |
+| `pi/patch_auto_mesh.py` | makes AUTO_MESH choose the same video and audio inputs as auto_waaave |
+| `pi/patch_video_input.py` | makes the other apps open the HDMI stick before a webcam |
+
+The other apps are not in this repo. Both patch scripts copy `src/InputDevices.h` into them, so a change to that file does not reach them by itself.
 
 ## Rules
 
@@ -40,6 +46,9 @@ the same inputs as auto_waaave, and `pi/patch_video_input.py` makes the others o
   whole app on the Pi. `AudioInput` takes care of it, so open audio only through `openAudioSource()`.
 - After a change to the inputs, unplug the microphone while the app runs on the Pi (`unplug-test` in the skill).
 - A knob takes over a stored value when it reaches or passes it. New knob layers use `follow()` in `knobMoved()` to get the same.
+- The five lit buttons that open the menu must not get another meaning in the app.
+- The Pi boots into a desktop on console 7, and the menu switches to console 1. Never let an app print there: drawing the text delayed the
+  sound input by more than 14 seconds.
 - Every full-screen pass costs a few ms of the 33 ms per frame on the Pi. Add work to an existing pass instead.
 - Branch `optimize` (PR #6) does not compile and breaks audio reactivity. Do not merge it.
 
