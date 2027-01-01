@@ -2,7 +2,7 @@
 """Run auto_waaave on the Pi, and choose another VSERPI app from a menu, with only the nanoKONTROL2.
 
 Menu: light rewind, forward, stop, play and record, all five. The app stops and the list appears on the screen.
-Track left and right move, cycle starts the app. The menu also appears when an app ends by itself.
+Track left and right move, cycle selects. The list ends with reboot and shut down. The menu also appears when an app ends by itself.
 The buttons are toggles: in the menu every press counts, whether the light goes on or off.
 Runs on the Pi's Python 3.5.
 """
@@ -16,6 +16,8 @@ import time
 APPS = ["AUTO_WAAAVE_4_5", "AUTO_MESH_0", "SPECTRAL_MESH_4_5", "WAAAVE_POOL_4_5", "ARTIFICIAL_LIFE_4_5",
         "TEMPORAL_VORTEX_4_5", "CHROMATIC_ABERRATION_4_5", "CONVOLUTIONAL_CHAOS_0", "PHOSPHORM_4",
         "GENERIC_GEOMETRY_UTILITY_0"]       # the first one runs at startup
+POWER = ["reboot", "shut down"]
+ENTRIES = APPS + POWER
 FOLDER = os.path.expanduser("~/openFrameworks/apps/myApps")
 SCREEN = "/dev/tty1"        # the apps draw over it
 FONT = "Lat15-TerminusBold28x14"        # 17 lines of 51 letters at 720x480
@@ -83,17 +85,39 @@ def stop():
 def start(app):
     global child
     print("switch_apps: starting " + app, flush=True)
-    child = subprocess.Popen(["./bin/" + app], cwd=os.path.join(FOLDER, app))
+    try:
+        child = subprocess.Popen(["./bin/" + app], cwd=os.path.join(FOLDER, app))
+    except OSError as e:        # not installed: nothing runs, so the menu comes back
+        print("switch_apps: %s" % e, flush=True)
+
+
+def show(lines):
+    with open(SCREEN, "w") as screen:       # no cursor, never blank, clear
+        screen.write("\033[?25l\033[9;0]\033[13]\033[0m\033[2J\033[H" + "\r\n".join(lines))
 
 
 def draw(chosen, note):
-    lines = ["", "  VSERPI" + note, ""]
-    for app in APPS:
-        text = re.sub(r"(_\d+)+$", "", app).replace("_", " ").lower()
-        lines.append("  \033[7m> %-28s\033[0m" % text if app == chosen else "    " + text)
-    lines += ["", "  TRACK: move    CYCLE: start"]
-    with open(SCREEN, "w") as screen:       # no cursor, never blank, clear
-        screen.write("\033[?25l\033[9;0]\033[13]\033[0m\033[2J\033[H" + "\r\n".join(lines))
+    lines = ["", "%-24sTRACK: move  CYCLE: select" % ("  VSERPI" + note), ""]
+    for entry in ENTRIES:
+        if entry == POWER[0]:
+            lines.append("")
+        text = re.sub(r"(_\d+)+$", "", entry).replace("_", " ").lower()
+        lines.append("  \033[7m> %-28s\033[0m" % text if entry == chosen else "    " + text)
+    show(lines)
+
+
+def power(entry):
+    """Returns only if it was refused."""
+    print("switch_apps: " + entry, flush=True)
+    if entry == "reboot":
+        show(["", "  Rebooting..."])
+        command = "reboot"
+    else:
+        show(["", "  Shutting down...", "", "  Unplug the power when the green light on the", "  Pi has stopped blinking."])
+        command = "poweroff"
+    if subprocess.call(["sudo", "-n", "systemctl", command]) == 0:
+        while True:
+            time.sleep(60)      # until the system stops this script
 
 
 def menu(chosen, note):
@@ -103,15 +127,18 @@ def menu(chosen, note):
     subprocess.call(["sudo", "-n", "chvt", "1"])
     subprocess.call(["sudo", "-n", "setfont", "-C", SCREEN, FONT])
     clear_events()
-    i = APPS.index(chosen)
+    i = ENTRIES.index(chosen)
     while True:
-        draw(APPS[i], note)
+        draw(ENTRIES[i], note)
         event = next_event()
         if running():
             return None
         if event == "select":
-            return APPS[i]
-        i = (i + {"previous": -1, "next": 1}.get(event, 0)) % len(APPS)
+            if ENTRIES[i] not in POWER:
+                return ENTRIES[i]
+            power(ENTRIES[i])
+            note = ": refused"
+        i = (i + {"previous": -1, "next": 1}.get(event, 0)) % len(ENTRIES)
 
 
 def main():

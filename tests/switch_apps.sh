@@ -1,5 +1,5 @@
 #!/bin/sh
-# Test pi/switch_apps.py on a laptop, with fake apps, a fake controller and a file as the screen. Takes about 45 seconds.
+# Test pi/switch_apps.py on a laptop, with fake apps, a fake controller and a file as the screen. Takes about a minute.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d); export HOME="$T" T
@@ -16,7 +16,8 @@ done
 : > "$T/midi"
 printf '#!/bin/sh\necho $$ > "$T/dump"\nexec tail -n +1 -f "$T/midi"\n' > "$T/path/aseqdump"
 printf '#!/bin/sh\nshift\nexec "$@"\n' > "$T/path/stdbuf"
-printf '#!/bin/sh\n' > "$T/path/sudo"
+# writes down what it was asked, and refuses a reboot
+printf '#!/bin/sh\necho "$*" >> "$T/sudo"\n[ "$3" != reboot ]\n' > "$T/path/sudo"
 chmod +x "$T/path/"*
 PATH="$T/path:$PATH" PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys; sys.path.insert(0, sys.argv[1])
 import switch_apps; switch_apps.SCREEN = sys.argv[2]; switch_apps.main()' "$ROOT/pi" "$T/screen" > "$T/log" & pid=$!
@@ -38,7 +39,12 @@ press 127 59;                   marked "track right moves down" "auto mesh"
 press 0 59; press 127 58; press 0 58; marked "going up, a light that goes off counts too" "auto waaave"
 press 127 59 46;                app "cycle starts the marked app" $B
 sleep 5; press 0 $all;          app "turning the five off does nothing" $B
-press 127 $all; sleep 2; press 0 58 58 58 46; app "the list wraps around" $C
+press 127 $all; sleep 2; press 0 58 58 58 58 58 46; app "the list wraps around" $C
 sleep 5; pkill -x $C; sleep 1;  marked "an app that ends brings the menu" "phosphorm"
 "$T/openFrameworks/apps/myApps/$B/bin/$B" & sleep 2; press 0 46 59 46
 app "an app started by hand closes the menu" $B
+sleep 4; press 0 $all; press 127 $all; sleep 2; press 0 59 46; sleep 6
+marked "an app that is not installed brings the menu" "generic geometry utility"
+press 0 59 46;                  marked "a refused reboot goes back to the menu" "reboot"
+grep -q "systemctl reboot" "$T/sudo" || fail "reboot was not asked for"
+press 0 59 46; sleep 2; grep -q "systemctl poweroff" "$T/sudo" && grep -q "Shutting down" "$T/screen" && echo "ok   shut down" || fail "shut down"
