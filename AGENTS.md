@@ -28,7 +28,7 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 
 `pi/switch_apps.py` runs the app on the Pi. Lighting rewind, forward, stop, play and record together opens a menu of the VSERPI apps
 there: track moves, cycle selects. The list ends with reboot and shut down. The other apps are not in this repo, only on the Pi. `pi/patch_auto_mesh.py` makes AUTO_MESH choose
-the same inputs as auto_waaave. The Pi boots into a desktop on console 7, so the launcher shows console 1 for the menu.
+the same inputs as auto_waaave, and `pi/patch_video_input.py` makes the others open the HDMI stick before a webcam. The Pi boots into a desktop on console 7, so the launcher shows console 1 for the menu.
 
 ## Rules
 
