@@ -8,6 +8,7 @@ there at 30 fps. Pull requests go to this fork (`gh --repo wsjk/auto_waaave`), n
 | Task | Command |
 |---|---|
 | Test on a laptop (about a minute) | `tests/run.sh test`, or `tests/run.sh test <session>` |
+| Test the app menu on a laptop (a minute) | `tests/switch_apps.sh` |
 | Check that it compiles for the Pi | see [tests/README.md](tests/README.md) |
 | Try or install it on the Pi | the `auto-waaave-hw-test` skill, on the maintainer's laptop |
 
@@ -24,6 +25,10 @@ If a change alters the picture on purpose, say so in the PR and give the origina
 | `src/InputDevices.h` | picks the video and audio inputs by name, not by USB port, and notices when the microphone is unplugged |
 | `src/FrameProfiler.h` | `AW_PROFILE=1` or `gpu` prints the time per stage |
 | `bin/data/shadersES2/` | the shaders |
+
+`pi/switch_apps.py` runs the app on the Pi. Lighting rewind, forward, stop, play and record together opens a menu of the VSERPI apps
+there: track moves, cycle selects. The list ends with reboot and shut down. The other apps are not in this repo, only on the Pi. `pi/patch_auto_mesh.py` makes AUTO_MESH choose
+the same inputs as auto_waaave. The Pi boots into a desktop on console 7, so the launcher shows console 1 for the menu.
 
 ## Rules
 
